@@ -1,6 +1,8 @@
 package com.villagemod.core.construction;
 
 import com.villagemod.core.village.BlockCoord;
+import com.villagemod.core.work.TaskType;
+import com.villagemod.core.work.WorkTask;
 
 import java.util.Map;
 
@@ -11,10 +13,15 @@ import java.util.Map;
 //  progress    -> quantos PASSOS da obra já foram feitos. Os passos são sempre os mesmos e na
 //                 mesma ordem (veja ConstructionPlans), então guardar só este número basta para
 //                 a obra continuar exatamente de onde parou depois de sair e voltar ao mundo.
+//  priority    -> prioridade da tarefa de construir esta obra, de 1 a 9 (o jogador muda no painel)
 public class ConstructionSite {
     private final String blueprintId;
     private final BlockCoord origin;
     private int progress;
+    private int priority;
+    // Faltou material: a obra fica TRAVADA até este momento (tempo do jogo, em ticks) e sai do quadro
+    // de tarefas, para o trabalhador ir fazer outra coisa. NÃO é salvo (ao reabrir, tenta de novo).
+    private long blockedUntil;
 
     // Situação do construtor nesta obra, para o painel. NÃO é salvo: o construtor recalcula
     // sozinho quando volta a trabalhar.
@@ -23,10 +30,33 @@ public class ConstructionSite {
     private String status = "";
     private Map<String, Integer> missing = Map.of();
 
-    public ConstructionSite(String blueprintId, BlockCoord origin, int progress) {
+    public ConstructionSite(String blueprintId, BlockCoord origin, int progress, int priority) {
         this.blueprintId = blueprintId;
         this.origin = origin;
         this.progress = progress;
+        this.priority = WorkTask.clampPriority(priority);
+    }
+
+    // A chave da TAREFA desta obra: "build:villagemod:small_house@10,64,-3".
+    // Não pode haver duas obras da mesma planta no mesmo canto, então a chave é única.
+    public String taskKey() {
+        return TaskType.BUILD.id() + ":" + blueprintId + "@" + origin.x() + "," + origin.y() + "," + origin.z();
+    }
+
+    public int priority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = WorkTask.clampPriority(priority);
+    }
+
+    public boolean isBlocked(long gameTime) {
+        return gameTime < blockedUntil;
+    }
+
+    public void blockUntil(long gameTime) {
+        this.blockedUntil = gameTime;
     }
 
     public String blueprintId() {

@@ -32,10 +32,11 @@ public class Village {
     private final List<UUID> residents;
     // Os baús da vila (na mesma dimensão do marco), cada um com a cópia do seu conteúdo.
     private final List<VillageChest> chests;
-    // Obras em andamento (H4.2) e o morador que é o CONSTRUTOR da vila (null = ainda não tem).
+    // Obras em andamento (H4.2). Cada uma vira uma tarefa de construir no quadro de tarefas.
     private final List<ConstructionSite> sites;
-    @Nullable
-    private UUID builder;
+    // Quem está em qual tarefa agora: {morador: chave da tarefa}. Quem decide é o distribuidor
+    // (WorkScheduler), de novo a cada segundo; por isso NÃO é salvo.
+    private Map<UUID, String> assignments = Map.of();
     // O TIPO de cada morador ("man", "woman", "child"), para contar adultos e crianças mesmo
     // quando os moradores estão longe e não estão carregados. Moradores sem tipo aqui (de vilas
     // salvas antes disto) são descobertos quando o morador estiver carregado.
@@ -45,7 +46,7 @@ public class Village {
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
-                   List<ConstructionSite> sites, @Nullable UUID builder, Map<UUID, String> residentKinds,
+                   List<ConstructionSite> sites, Map<UUID, String> residentKinds,
                    List<Building> buildings) {
         this.buildings = new ArrayList<>(buildings);
         this.residentKinds = new HashMap<>(residentKinds);
@@ -59,7 +60,6 @@ public class Village {
         this.residents = new ArrayList<>(residents); // cópia: a vila controla a própria lista
         this.chests = new ArrayList<>(chests);
         this.sites = new ArrayList<>(sites);
-        this.builder = builder;
     }
 
     public List<ConstructionSite> sites() {
@@ -86,13 +86,40 @@ public class Village {
         buildings.add(building);
     }
 
+    // A obra com esta chave de tarefa (ou null se ela não existe mais).
     @Nullable
-    public UUID builder() {
-        return builder;
+    public ConstructionSite findSite(String taskKey) {
+        for (ConstructionSite site : sites) {
+            if (site.taskKey().equals(taskKey)) {
+                return site;
+            }
+        }
+        return null;
     }
 
-    public void setBuilder(@Nullable UUID builder) {
-        this.builder = builder;
+    public Map<UUID, String> assignments() {
+        return assignments;
+    }
+
+    public void setAssignments(Map<UUID, String> assignments) {
+        this.assignments = Map.copyOf(assignments);
+    }
+
+    // A tarefa do morador agora (ou null = livre).
+    @Nullable
+    public String taskOf(UUID resident) {
+        return assignments.get(resident);
+    }
+
+    // Quem está trabalhando nesta tarefa (ou null = ninguém).
+    @Nullable
+    public UUID workerOf(String taskKey) {
+        for (Map.Entry<UUID, String> entry : assignments.entrySet()) {
+            if (entry.getValue().equals(taskKey)) {
+                return entry.getKey();
+            }
+        }
+        return null;
     }
 
     public List<VillageChest> chests() {
@@ -192,8 +219,11 @@ public class Village {
 
     // Devolve true se ele era morador (e foi removido).
     public boolean removeResident(UUID resident) {
-        if (resident.equals(builder)) {
-            builder = null; // o construtor morreu: outro morador assume as obras
+        if (assignments.containsKey(resident)) {
+            // Saiu da vila: a tarefa dele fica livre para outro (o distribuidor reparte de novo).
+            Map<UUID, String> copy = new HashMap<>(assignments);
+            copy.remove(resident);
+            assignments = Map.copyOf(copy);
         }
         residentKinds.remove(resident);
         return residents.remove(resident);

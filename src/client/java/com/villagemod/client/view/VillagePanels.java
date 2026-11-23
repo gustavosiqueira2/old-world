@@ -2,11 +2,16 @@ package com.villagemod.client.view;
 
 import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.core.village.SettlerKind;
+import com.villagemod.core.work.WorkTask;
 import com.villagemod.network.RequestVillageInventoryPayload;
-import com.villagemod.network.RequestVillageSitesPayload;
+import com.villagemod.network.RequestVillageResidentsPayload;
 import com.villagemod.network.RequestVillageSummaryPayload;
-import com.villagemod.network.VillageSitesPayload;
+import com.villagemod.network.RequestVillageTasksPayload;
+import com.villagemod.network.SetTaskPriorityPayload;
+import com.villagemod.network.VillageResidentsPayload;
 import com.villagemod.network.VillageSummaryPayload;
+import com.villagemod.network.VillageTasksPayload;
+import com.villagemod.registry.ModItems;
 import com.villagemod.registry.ModRegistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -24,10 +29,12 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-// Os PAINÉIS da vila (inventário e construções): o estado, os dados e o desenho.
+// Os PAINÉIS da vila (inventário, tarefas e moradores): o estado, os dados e o desenho.
 //
 // Fica separado da IsometricViewScreen porque os painéis aparecem em DOIS lugares:
 //  - dentro da visão isométrica (abertos pelos botões), onde dá para clicar neles;
@@ -41,29 +48,40 @@ public final class VillagePanels {
     // ---- Medidas ----
     static final int PANEL_MARGIN = 8;            // distância dos painéis até a borda da tela
     private static final int PIN_SIZE = 10;       // o alfinete, no canto superior direito do painel
+    // Espaço livre embaixo da tela para os botões e as dicas da visão (os painéis não descem até lá).
+    private static final int BOTTOM_RESERVED = 40;
     // Inventário
     private static final int SLOT = 18;           // tamanho de um slot, em pixels (igual ao dos baús do jogo)
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 6;
-    // Construções
-    // O ícone é criado na hora de desenhar (método), e NÃO num campo "static final": esta classe carrega
-    // durante a inicialização do mod, ANTES de o Minecraft preparar os itens, e criar um ItemStack
-    // nessa hora trava o jogo ("Components not bound yet").
-    static ItemStack constructionIcon() {
-        return new ItemStack(Items.BRICKS);
-    }
-    private static final int SITES_PANEL_WIDTH = 190;
-    private static final int SITE_ROW_HEIGHT = 26;
-    private static final int MAX_SITE_ROWS = 6;
+    // Tarefas
+    private static final int TASKS_PANEL_WIDTH = 200;
+    private static final int TASK_BASE_HEIGHT = 32;        // nome, barra e linha do trabalhador
+    private static final int TASK_GAP = 4;                 // espaço entre duas tarefas
+    private static final int PRIORITY_SIZE = 14;           // o quadradinho com o número da prioridade
     private static final int MISSING_LINE_HEIGHT = 10;     // linha extra "Faltam: ..." quando falta material
     private static final int MATERIALS_HEADER_HEIGHT = 12; // linha clicável "Materiais"
     private static final int MATERIAL_ROW_HEIGHT = 17;     // uma linha por material (ícone 16x16)
     private static final int MAX_MATERIAL_ROWS = 10;
+    // Moradores
+    private static final int RESIDENTS_PANEL_WIDTH = 176;
+    private static final int RESIDENT_ROW_HEIGHT = 20;
     // Dados novos do servidor a cada 1 segundo, enquanto algum painel estiver visível.
     private static final int REFRESH_TICKS = 20;
 
+    // Os ícones são criados na hora de desenhar (métodos), e NÃO em campos "static final": esta classe
+    // carrega durante a inicialização do mod, ANTES de o Minecraft preparar os itens, e criar um
+    // ItemStack nessa hora trava o jogo ("Components not bound yet").
+    static ItemStack constructionIcon() {
+        return new ItemStack(Items.BRICKS);
+    }
+
+    static ItemStack residentsIcon() {
+        return new ItemStack(ModItems.SETTLER_SPAWN_EGG);
+    }
+
     // ---- Estado ----
-    // De qual vila são os dados mostrados (-1 = nenhuma) e o nome dela (aparece no título dos painéis).
+    // De qual vila são os dados mostrados (-1 = nenhuma) e o nome dela.
     //  - Na visão isométrica: a vila da visão.
     //  - Fora dela: a vila onde o jogador ESTÁ (o servidor diz qual é a cada segundo). Fora de
     //    todas as vilas, fica -1 e os painéis fixados somem; ao entrar em outra vila, mostram a nova.
@@ -73,22 +91,34 @@ public final class VillagePanels {
     // O pino é uma preferência do TIPO de painel (vale para qualquer vila), não de uma vila só.
     private static boolean inventoryOpen;
     private static boolean inventoryPinned;
-    private static boolean sitesOpen;
-    private static boolean sitesPinned;
-    private static boolean materialsExpanded;
+    private static boolean tasksOpen;
+    private static boolean tasksPinned;
+    private static boolean residentsOpen;
+    private static boolean residentsPinned;
+    // Tarefas com a lista de materiais aberta (pela chave da tarefa).
+    private static final Set<String> expandedTasks = new HashSet<>();
     // Dados recebidos do servidor (null = ainda esperando a primeira resposta).
     @Nullable
     private static VillageSummaryPayload summary;
     @Nullable
     private static Map<String, Integer> inventory;
     @Nullable
-    private static VillageSitesPayload sites;
+    private static VillageTasksPayload tasks;
+    @Nullable
+    private static VillageResidentsPayload residents;
     private static int refreshTimer;
 
-    // Áreas clicáveis desenhadas no último quadro: {x, y, largura, altura}, ou null.
-    private static int @Nullable [] inventoryPinArea;
-    private static int @Nullable [] sitesPinArea;
-    private static int @Nullable [] materialsToggleArea;
+    // Áreas clicáveis desenhadas no último quadro.
+    private enum ClickKind { INVENTORY_PIN, TASKS_PIN, RESIDENTS_PIN, PRIORITY, MATERIALS }
+
+    // Uma área clicável: retângulo (x, y, largura, altura), o que ela faz, e de qual tarefa é (se for).
+    private record ClickArea(int x, int y, int width, int height, ClickKind kind, String taskKey, int priority) {
+        boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+        }
+    }
+
+    private static final List<ClickArea> clickAreas = new ArrayList<>();
 
     public static void initialize() {
         // HUD: desenha os painéis FIXADOS enquanto o jogador anda pelo mundo.
@@ -102,7 +132,7 @@ public final class VillagePanels {
 
         // A cada segundo, pede dados novos ao servidor:
         //  - sempre o RESUMO (painel da vila): é ele que diz em qual vila o jogador está;
-        //  - o inventário e as obras, se esses painéis estiverem visíveis (na visão ou fixados).
+        //  - inventário, tarefas e moradores, se esses painéis estiverem visíveis (na visão ou fixados).
         // Na visão: os dados da vila da visão. Fora dela: da vila ONDE O JOGADOR ESTÁ (id CURRENT = -1);
         // o servidor descobre qual é pela posição dele e responde (ou responde "nenhuma").
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -111,15 +141,16 @@ public final class VillagePanels {
                 return;
             }
             refreshTimer = REFRESH_TICKS;
-            boolean wantInventory = inView ? inventoryOpen : inventoryPinned;
-            boolean wantSites = inView ? sitesOpen : sitesPinned;
-            int requested = inView ? villageId : RequestVillageSitesPayload.CURRENT;
+            int requested = inView ? villageId : RequestVillageTasksPayload.CURRENT;
             ClientPlayNetworking.send(new RequestVillageSummaryPayload(requested));
-            if (wantInventory) {
+            if (inView ? inventoryOpen : inventoryPinned) {
                 ClientPlayNetworking.send(new RequestVillageInventoryPayload(requested));
             }
-            if (wantSites) {
-                ClientPlayNetworking.send(new RequestVillageSitesPayload(requested));
+            if (inView ? tasksOpen : tasksPinned) {
+                ClientPlayNetworking.send(new RequestVillageTasksPayload(requested));
+            }
+            if (inView ? residentsOpen : residentsPinned) {
+                ClientPlayNetworking.send(new RequestVillageResidentsPayload(requested));
             }
         });
 
@@ -134,7 +165,8 @@ public final class VillagePanels {
         switchVillage(id, name);
         // Painéis fixados aparecem abertos na visão.
         inventoryOpen |= inventoryPinned;
-        sitesOpen |= sitesPinned;
+        tasksOpen |= tasksPinned;
+        residentsOpen |= residentsPinned;
         refreshTimer = 0;
     }
 
@@ -142,28 +174,31 @@ public final class VillagePanels {
         return villageId;
     }
 
-    // Resposta do servidor com o inventário.
+    // Respostas do servidor.
     //  - Na visão: só aceita se for da vila da visão (pode ser uma resposta atrasada de antes).
     //  - Fora dela: a resposta diz em qual vila o jogador está; se mudou, os painéis trocam de vila.
     public static void receiveInventory(int id, String name, Map<String, Integer> items) {
-        if (!acceptFrom(id, name)) {
-            return;
+        if (acceptFrom(id, name)) {
+            inventory = items;
         }
-        inventory = items;
     }
 
     public static void receiveSummary(VillageSummaryPayload payload) {
-        if (!acceptFrom(payload.villageId(), payload.villageName())) {
-            return;
+        if (acceptFrom(payload.villageId(), payload.villageName())) {
+            summary = payload;
         }
-        summary = payload;
     }
 
-    public static void receiveSites(VillageSitesPayload payload) {
-        if (!acceptFrom(payload.villageId(), payload.villageName())) {
-            return;
+    public static void receiveTasks(VillageTasksPayload payload) {
+        if (acceptFrom(payload.villageId(), payload.villageName())) {
+            tasks = payload;
         }
-        sites = payload;
+    }
+
+    public static void receiveResidents(VillageResidentsPayload payload) {
+        if (acceptFrom(payload.villageId(), payload.villageName())) {
+            residents = payload;
+        }
     }
 
     private static boolean acceptFrom(int id, String name) {
@@ -175,13 +210,15 @@ public final class VillagePanels {
     }
 
     // Troca a vila dos painéis. Os dados da vila anterior são jogados fora, para não aparecer
-    // o inventário de uma vila com as obras de outra.
+    // o inventário de uma vila com as tarefas de outra.
     private static void switchVillage(int id, String name) {
         if (id != villageId) {
             villageId = id;
             summary = null;
             inventory = null;
-            sites = null;
+            tasks = null;
+            residents = null;
+            expandedTasks.clear();
             refreshTimer = 0;
         }
         villageName = name;
@@ -195,8 +232,12 @@ public final class VillagePanels {
         return inventoryOpen;
     }
 
-    public static boolean sitesOpen() {
-        return sitesOpen;
+    public static boolean tasksOpen() {
+        return tasksOpen;
+    }
+
+    public static boolean residentsOpen() {
+        return residentsOpen;
     }
 
     // Abre/fecha. Fechar pelo botão também desafixa.
@@ -210,26 +251,33 @@ public final class VillagePanels {
         }
     }
 
-    public static void toggleSites() {
-        sitesOpen = !sitesOpen;
-        if (sitesOpen) {
-            sites = null;
+    public static void toggleTasks() {
+        tasksOpen = !tasksOpen;
+        if (tasksOpen) {
+            tasks = null;
             refreshTimer = 0;
         } else {
-            sitesPinned = false;
+            tasksPinned = false;
         }
     }
 
-    public static void toggleMaterials() {
-        materialsExpanded = !materialsExpanded;
+    public static void toggleResidents() {
+        residentsOpen = !residentsOpen;
+        if (residentsOpen) {
+            residents = null;
+            refreshTimer = 0;
+        } else {
+            residentsPinned = false;
+        }
     }
 
-    public static void toggleInventoryPin() {
-        inventoryPinned = !inventoryPinned;
-    }
-
-    public static void toggleSitesPin() {
-        sitesPinned = !sitesPinned;
+    // Abre/fecha a lista de materiais de TODAS as tarefas que têm materiais (usado pelos testes).
+    public static void toggleAllMaterials() {
+        if (!expandedTasks.isEmpty()) {
+            expandedTasks.clear();
+        } else if (tasks != null) {
+            tasks.tasks().forEach(task -> expandedTasks.add(task.key()));
+        }
     }
 
     // ESC na visão: fecha os painéis SOLTOS. Devolve true se fechou algum (senão, o ESC sai da visão).
@@ -239,25 +287,41 @@ public final class VillagePanels {
             inventoryOpen = false;
             closed = true;
         }
-        if (sitesOpen && !sitesPinned) {
-            sitesOpen = false;
+        if (tasksOpen && !tasksPinned) {
+            tasksOpen = false;
+            closed = true;
+        }
+        if (residentsOpen && !residentsPinned) {
+            residentsOpen = false;
             closed = true;
         }
         return closed;
     }
 
-    // Clique do mouse na visão: no alfinete de um painel, ou na linha "Materiais".
-    public static boolean mouseClicked(double x, double y) {
-        if (inside(inventoryPinArea, x, y)) {
-            toggleInventoryPin();
-            return true;
-        }
-        if (inside(sitesPinArea, x, y)) {
-            toggleSitesPin();
-            return true;
-        }
-        if (inside(materialsToggleArea, x, y)) {
-            toggleMaterials();
+    // Clique do mouse na visão: alfinetes, prioridade de uma tarefa ou a linha "Materiais".
+    // button: 0 = esquerdo, 1 = direito.
+    public static boolean mouseClicked(double x, double y, int button) {
+        for (ClickArea area : clickAreas) {
+            if (!area.contains(x, y)) {
+                continue;
+            }
+            switch (area.kind()) {
+                case INVENTORY_PIN -> inventoryPinned = !inventoryPinned;
+                case TASKS_PIN -> tasksPinned = !tasksPinned;
+                case RESIDENTS_PIN -> residentsPinned = !residentsPinned;
+                case MATERIALS -> {
+                    if (!expandedTasks.remove(area.taskKey())) {
+                        expandedTasks.add(area.taskKey());
+                    }
+                }
+                case PRIORITY -> {
+                    // Esquerdo: +1. Direito: -1. Quem confere os limites (1 a 9) de verdade é o servidor.
+                    int next = WorkTask.clampPriority(area.priority() + (button == 1 ? -1 : 1));
+                    if (next != area.priority()) {
+                        ClientPlayNetworking.send(new SetTaskPriorityPayload(villageId, area.taskKey(), next));
+                    }
+                }
+            }
             return true;
         }
         return false;
@@ -266,36 +330,38 @@ public final class VillagePanels {
     private static void reset() {
         villageId = -1;
         villageName = "";
-        inventoryOpen = inventoryPinned = sitesOpen = sitesPinned = false;
+        inventoryOpen = inventoryPinned = tasksOpen = tasksPinned = residentsOpen = residentsPinned = false;
         summary = null;
         inventory = null;
-        sites = null;
-    }
-
-    private static boolean inside(int @Nullable [] area, double x, double y) {
-        return area != null && x >= area[0] && x < area[0] + area[2] && y >= area[1] && y < area[1] + area[3];
+        tasks = null;
+        residents = null;
+        expandedTasks.clear();
     }
 
     // ---- Desenho ----
 
-    // Desenha os painéis. interactive = true na visão isométrica (alfinetes e tooltips com o mouse);
+    // Desenha os painéis. interactive = true na visão isométrica (alfinetes, cliques e tooltips com o mouse);
     // false no HUD (painel da vila sempre que estiver numa vila + os painéis fixados, sem mouse).
     public static void extract(GuiGraphicsExtractor graphics, Font font, int width, int height,
                                boolean interactive, int mouseX, int mouseY) {
-        inventoryPinArea = sitesPinArea = materialsToggleArea = null;
+        clickAreas.clear();
         if (villageId < 0) {
             return;
         }
-        // Painel da vila no canto superior esquerdo; o inventário fica logo abaixo dele.
-        int belowHeader = PANEL_MARGIN;
+        // Coluna da ESQUERDA, de cima para baixo: painel da vila, inventário, moradores.
+        int nextTop = PANEL_MARGIN;
         if (summary != null && summary.villageId() == villageId) {
-            belowHeader = extractVillageHeader(graphics, font) + 4;
+            nextTop = extractVillageHeader(graphics, font) + 4;
         }
         if (interactive ? inventoryOpen : inventoryPinned) {
-            extractInventoryPanel(graphics, font, belowHeader, interactive, mouseX, mouseY);
+            nextTop = extractInventoryPanel(graphics, font, nextTop, interactive, mouseX, mouseY) + 4;
         }
-        if (interactive ? sitesOpen : sitesPinned) {
-            extractSitesPanel(graphics, font, width, interactive);
+        if (interactive ? residentsOpen : residentsPinned) {
+            extractResidentsPanel(graphics, font, nextTop, height, interactive);
+        }
+        // Coluna da DIREITA: tarefas.
+        if (interactive ? tasksOpen : tasksPinned) {
+            extractTasksPanel(graphics, font, width, height, interactive, mouseX, mouseY);
         }
     }
 
@@ -306,7 +372,7 @@ public final class VillagePanels {
 
     // PAINEL DA VILA, numa linha só: o nome da vila e, logo depois, ícones de silhueta com
     // quantos adultos e crianças moram nela:   Jatobá   👤 2   🧒 1
-    // Devolve a coordenada Y da borda de baixo, para o inventário ser desenhado logo abaixo.
+    // Devolve a coordenada Y da borda de baixo, para o próximo painel ser desenhado logo abaixo.
     private static int extractVillageHeader(GuiGraphicsExtractor graphics, Font font) {
         String adults = String.valueOf(summary.adults());
         String children = String.valueOf(summary.children());
@@ -351,9 +417,9 @@ public final class VillagePanels {
         graphics.fill(x + 4, y + 5, x + 6, y + 10, color);  // agulha
     }
 
-    // Fundo, borda, título e (na visão) o alfinete de um painel. Devolve a área do alfinete.
-    private static int @Nullable [] extractFrame(GuiGraphicsExtractor graphics, Font font, int left, int top, int panelWidth,
-                                                 int panelHeight, Component title, boolean pinned, boolean interactive) {
+    // Fundo, borda, título e (na visão) o alfinete de um painel, que vira uma área clicável.
+    private static void extractFrame(GuiGraphicsExtractor graphics, Font font, int left, int top, int panelWidth,
+                                     int panelHeight, Component title, boolean pinned, boolean interactive, ClickKind pinKind) {
         // nextStratum: desenha o painel numa "camada" acima de tudo que já foi desenhado.
         graphics.nextStratum();
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xE0202020); // fundo escuro, levemente transparente
@@ -362,17 +428,17 @@ public final class VillagePanels {
         int titleWidth = panelWidth - 7 - PIN_SIZE - 8;
         graphics.text(font, font.substrByWidth(title, titleWidth).getString(), left + 7, top + 6, 0xFFFFFFFF);
         if (!interactive) {
-            return null; // no HUD não dá para clicar: nem desenha o alfinete
+            return; // no HUD não dá para clicar: nem desenha o alfinete
         }
         int pinX = left + panelWidth - PIN_SIZE - 4;
         int pinY = top + 4;
         extractPin(graphics, pinX, pinY, pinned);
-        return new int[]{pinX - 2, pinY - 2, PIN_SIZE + 4, PIN_SIZE + 4};
+        clickAreas.add(new ClickArea(pinX - 2, pinY - 2, PIN_SIZE + 4, PIN_SIZE + 4, pinKind, "", 0));
     }
 
-    // Inventário: uma grade de slots no canto superior esquerdo, como a de um baú.
-    private static void extractInventoryPanel(GuiGraphicsExtractor graphics, Font font, int top,
-                                              boolean interactive, int mouseX, int mouseY) {
+    // Inventário: uma grade de slots, como a de um baú. Devolve a coordenada Y da borda de baixo.
+    private static int extractInventoryPanel(GuiGraphicsExtractor graphics, Font font, int top,
+                                             boolean interactive, int mouseX, int mouseY) {
         // Transforma o mapa {id: quantidade} numa lista de ItemStacks para desenhar.
         List<ItemStack> stacks = new ArrayList<>();
         List<Integer> counts = new ArrayList<>();
@@ -391,18 +457,19 @@ public final class VillagePanels {
         int panelWidth = COLUMNS * SLOT + 14;
         int panelHeight = rows * SLOT + 34;
         int left = PANEL_MARGIN; // "top" vem de fora: logo abaixo do painel da vila
-        inventoryPinArea = extractFrame(graphics, font, left, top, panelWidth, panelHeight,
-                Component.translatable("screen.villagemod.village_view.inventory"), inventoryPinned, interactive);
+        extractFrame(graphics, font, left, top, panelWidth, panelHeight,
+                Component.translatable("screen.villagemod.village_view.inventory"), inventoryPinned, interactive,
+                ClickKind.INVENTORY_PIN);
 
         int gridLeft = left + 7;
         int gridTop = top + 18;
         if (inventory == null) {
             graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), gridLeft, gridTop + 5, 0xFFAAAAAA);
-            return;
+            return top + panelHeight;
         }
         if (stacks.isEmpty()) {
             graphics.text(font, Component.translatable("screen.villagemod.village_view.inventory_empty"), gridLeft, gridTop + 5, 0xFFAAAAAA);
-            return;
+            return top + panelHeight;
         }
         for (int i = 0; i < shown; i++) {
             int x = gridLeft + (i % COLUMNS) * SLOT;
@@ -424,117 +491,242 @@ public final class VillagePanels {
             graphics.text(font, Component.translatable("screen.villagemod.village_view.inventory_more", stacks.size() - shown),
                     gridLeft, gridTop + rows * SLOT + 2, 0xFFAAAAAA);
         }
+        return top + panelHeight;
     }
 
-    // Construções, no canto superior direito: uma linha por obra.
-    //   obra em andamento: ROSTO do construtor, nome, barra de progresso, o que ele está fazendo,
-    //                      o que falta nos baús (vermelho) e a lista de materiais (que abre ao clicar)
-    //   obras na fila: ícone de tijolos, nome e "na fila"
-    private static void extractSitesPanel(GuiGraphicsExtractor graphics, Font font, int width, boolean interactive) {
-        List<VillageSitesPayload.SiteInfo> list = sites == null ? List.of() : sites.sites();
-        int rows = Math.max(1, Math.min(list.size(), MAX_SITE_ROWS));
-        boolean missing = sites != null && !list.isEmpty() && !sites.missing().isEmpty();
-        List<VillageSitesPayload.MaterialInfo> materials = sites == null ? List.of() : sites.materials();
-        int materialRows = materialsExpanded ? Math.min(materials.size(), MAX_MATERIAL_ROWS) : 0;
-        // A obra em andamento ganha linhas a mais: "Faltam..." (se faltar material), a linha
-        // "Materiais" (se a lista existir) e, com ela aberta, uma linha por material.
-        int extra = (missing ? MISSING_LINE_HEIGHT : 0)
-                + (materials.isEmpty() ? 0 : MATERIALS_HEADER_HEIGHT)
-                + materialRows * MATERIAL_ROW_HEIGHT
-                + (materialsExpanded && materials.size() > MAX_MATERIAL_ROWS ? MISSING_LINE_HEIGHT : 0);
-        int panelHeight = rows * SITE_ROW_HEIGHT + extra + 22;
-        int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
+    // ---- Painel de TAREFAS (canto superior direito) ----
+    // Uma "caixa" por tarefa, na ordem em que o distribuidor atende (prioridade maior primeiro):
+    //   [5] (rosto)  Casa de Teste (nível 2)
+    //                ████████░░░░  62%
+    //                Ana - construindo
+    //                Faltam: 20x Arenito              (só se faltar)
+    //                [+] Materiais (4)                (clicável; aberto, lista cada material)
+    // O [5] é a PRIORIDADE: clique esquerdo +1, direito -1.
+    private static void extractTasksPanel(GuiGraphicsExtractor graphics, Font font, int width, int height,
+                                          boolean interactive, int mouseX, int mouseY) {
+        List<VillageTasksPayload.TaskInfo> list = tasks == null ? List.of() : tasks.tasks();
+        int left = width - TASKS_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
         int top = PANEL_MARGIN;                               // presa em cima
-        sitesPinArea = extractFrame(graphics, font, left, top, SITES_PANEL_WIDTH, panelHeight,
-                Component.translatable("screen.villagemod.village_view.sites"), sitesPinned, interactive);
+        int maxBottom = height - BOTTOM_RESERVED;
 
-        int rowTop = top + 18;
-        if (sites == null) {
-            graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), left + 7, rowTop + 4, 0xFFAAAAAA);
+        // 1º passo: quantas tarefas cabem na tela (cada uma tem uma altura diferente).
+        int contentHeight = 0;
+        int shown = 0;
+        for (VillageTasksPayload.TaskInfo task : list) {
+            int taskHeight = taskHeight(task);
+            if (top + 18 + contentHeight + taskHeight + MISSING_LINE_HEIGHT > maxBottom && shown > 0) {
+                break;
+            }
+            contentHeight += taskHeight + TASK_GAP;
+            shown++;
+        }
+        boolean more = shown < list.size();
+        int panelHeight = 22 + Math.max(contentHeight, 14) + (more ? MISSING_LINE_HEIGHT : 0);
+        Component title = Component.translatable("screen.villagemod.village_view.tasks", list.size());
+        extractFrame(graphics, font, left, top, TASKS_PANEL_WIDTH, panelHeight, title, tasksPinned, interactive,
+                ClickKind.TASKS_PIN);
+
+        int y = top + 18;
+        if (tasks == null) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), left + 7, y + 4, 0xFFAAAAAA);
             return;
         }
         if (list.isEmpty()) {
-            graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_empty"), left + 7, rowTop + 4, 0xFFAAAAAA);
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.tasks_empty"), left + 7, y + 4, 0xFFAAAAAA);
             return;
         }
-
-        int y = rowTop;
-        for (int i = 0; i < rows; i++) {
-            VillageSitesPayload.SiteInfo site = list.get(i);
-            Component name = Component.translatable("blueprint." + site.blueprintId().replace(':', '.'));
-
-            if (i == 0) {
-                // A obra em andamento: o rosto do construtor no lugar do ícone (tijolos se não há construtor).
-                if (sites.builderKind().isEmpty()) {
-                    graphics.item(constructionIcon(), left + 6, y + 1);
-                } else {
-                    // blit de um PEDAÇO da textura do morador: o rosto é o quadrado 8x8 que começa
-                    // em (8, 8) da textura 64x64. Desenhamos ele com 16x16 pixels na tela.
-                    Identifier skin = SettlerRenderer.textureFor(SettlerKind.fromId(sites.builderKind()), sites.builderVariant());
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, skin, left + 6, y + 1, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
-                }
-                graphics.text(font, name, left + 26, y + 1, 0xFFFFFFFF);
-
-                // Barra de progresso: laranja limpando, verde construindo, vermelha faltando material.
-                boolean waiting = "waiting".equals(sites.status());
-                int barLeft = left + 26;
-                int barWidth = SITES_PANEL_WIDTH - 26 - 36;
-                int barTop = y + 12;
-                int filled = barWidth * site.percent() / 100;
-                int barColor = waiting ? 0xFFD04040 : site.clearing() ? 0xFFD9902B : 0xFF5FBF4A;
-                graphics.fill(barLeft, barTop, barLeft + barWidth, barTop + 5, 0xFF3A3A3A);
-                graphics.fill(barLeft, barTop, barLeft + filled, barTop + 5, barColor);
-                graphics.text(font, site.percent() + "%", barLeft + barWidth + 4, barTop - 2, 0xFFFFFFFF);
-
-                // Quem é o construtor e o que ele está fazendo agora.
-                Component phase = Component.translatable(phaseKey(sites.status(), site));
-                Component builder = sites.builderName().isEmpty()
-                        ? Component.translatable("screen.villagemod.village_view.no_builder", phase)
-                        : Component.translatable("screen.villagemod.village_view.builder", sites.builderName(), phase);
-                graphics.text(font, builder, barLeft, barTop + 7, 0xFFAAAAAA);
-
-                // Faltando material: "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
-                int lineY = barTop + 17;
-                if (missing) {
-                    graphics.text(font, missingText(sites.missing()), barLeft, lineY, 0xFFFF6060);
-                    lineY += MISSING_LINE_HEIGHT;
-                }
-                // "[+] Materiais (6)": clicável na visão, abre/fecha a lista completa de materiais.
-                if (!materials.isEmpty()) {
-                    lineY += 2;
-                    Component header = Component.translatable(materialsExpanded
-                            ? "screen.villagemod.village_view.materials_open"
-                            : "screen.villagemod.village_view.materials_closed", materials.size());
-                    graphics.text(font, header, barLeft, lineY, 0xFFFFE080);
-                    if (interactive) {
-                        materialsToggleArea = new int[]{barLeft, lineY - 2, SITES_PANEL_WIDTH - 26 - 6, 12};
-                    }
-                    lineY += MATERIALS_HEADER_HEIGHT - 2;
-                    for (int m = 0; m < materialRows; m++) {
-                        extractMaterialRow(graphics, font, materials.get(m), barLeft, lineY);
-                        lineY += MATERIAL_ROW_HEIGHT;
-                    }
-                    if (materialsExpanded && materials.size() > MAX_MATERIAL_ROWS) {
-                        graphics.text(font, Component.translatable("screen.villagemod.village_view.materials_more",
-                                materials.size() - MAX_MATERIAL_ROWS), barLeft, lineY + 1, 0xFFAAAAAA);
-                    }
-                }
-                y += SITE_ROW_HEIGHT + extra;
-            } else {
-                graphics.item(constructionIcon(), left + 6, y + 1);
-                graphics.text(font, name, left + 26, y + 1, 0xFFFFFFFF);
-                graphics.text(font, Component.translatable("screen.villagemod.village_view.queued"), left + 26, y + 12, 0xFFAAAAAA);
-                y += SITE_ROW_HEIGHT;
-            }
+        // 2º passo: desenha as que cabem.
+        for (int i = 0; i < shown; i++) {
+            VillageTasksPayload.TaskInfo task = list.get(i);
+            extractTask(graphics, font, task, left, y, interactive, mouseX, mouseY);
+            y += taskHeight(task) + TASK_GAP;
         }
-        if (list.size() > rows) {
-            graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_more", list.size() - rows),
+        if (more) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.tasks_more", list.size() - shown),
                     left + 7, y, 0xFFAAAAAA);
         }
     }
 
+    // Altura da caixa de uma tarefa (depende de faltar material e da lista de materiais estar aberta).
+    private static int taskHeight(VillageTasksPayload.TaskInfo task) {
+        int height = TASK_BASE_HEIGHT;
+        if (!task.missing().isEmpty() && task.blocked()) {
+            height += MISSING_LINE_HEIGHT;
+        }
+        if (!task.materials().isEmpty()) {
+            height += MATERIALS_HEADER_HEIGHT;
+            if (expandedTasks.contains(task.key())) {
+                height += Math.min(task.materials().size(), MAX_MATERIAL_ROWS) * MATERIAL_ROW_HEIGHT;
+                if (task.materials().size() > MAX_MATERIAL_ROWS) {
+                    height += MISSING_LINE_HEIGHT;
+                }
+            }
+        }
+        return height;
+    }
+
+    private static void extractTask(GuiGraphicsExtractor graphics, Font font, VillageTasksPayload.TaskInfo task,
+                                    int left, int y, boolean interactive, int mouseX, int mouseY) {
+        VillageTasksPayload.BuildInfo build = task.build();
+
+        // Prioridade: quadradinho colorido com o número.
+        int priorityX = left + 6;
+        int priorityY = y + 1;
+        graphics.fill(priorityX, priorityY, priorityX + PRIORITY_SIZE, priorityY + PRIORITY_SIZE, priorityColor(task.priority()));
+        graphics.outline(priorityX, priorityY, PRIORITY_SIZE, PRIORITY_SIZE, 0xFF000000);
+        graphics.centeredText(font, String.valueOf(task.priority()), priorityX + PRIORITY_SIZE / 2, priorityY + 3, 0xFFFFFFFF);
+        if (interactive) {
+            clickAreas.add(new ClickArea(priorityX, priorityY, PRIORITY_SIZE, PRIORITY_SIZE, ClickKind.PRIORITY,
+                    task.key(), task.priority()));
+            if (mouseX >= priorityX && mouseX < priorityX + PRIORITY_SIZE && mouseY >= priorityY && mouseY < priorityY + PRIORITY_SIZE) {
+                graphics.setTooltipForNextFrame(Component.translatable("screen.villagemod.village_view.priority_tooltip",
+                        task.priority()), mouseX, mouseY);
+            }
+        }
+
+        // Rosto de quem está trabalhando nela (ou tijolos, se ninguém).
+        int faceX = left + 24;
+        if (task.worker().present()) {
+            extractFace(graphics, task.worker().kind(), task.worker().variant(), faceX, y + 1);
+        } else {
+            graphics.item(constructionIcon(), faceX, y + 1);
+        }
+
+        // Nome da planta.
+        int textLeft = left + 44;
+        int textWidth = TASKS_PANEL_WIDTH - 44 - 6;
+        Component name = Component.translatable("blueprint." + build.blueprintId().replace(':', '.'));
+        graphics.text(font, font.substrByWidth(name, textWidth).getString(), textLeft, y + 1, 0xFFFFFFFF);
+
+        // Barra de progresso: laranja limpando, verde construindo, vermelha travada (faltando material).
+        int barWidth = textWidth - 30;
+        int barTop = y + 12;
+        int filled = barWidth * build.percent() / 100;
+        int barColor = task.blocked() ? 0xFFD04040 : build.clearing() ? 0xFFD9902B : 0xFF5FBF4A;
+        graphics.fill(textLeft, barTop, textLeft + barWidth, barTop + 5, 0xFF3A3A3A);
+        graphics.fill(textLeft, barTop, textLeft + filled, barTop + 5, barColor);
+        graphics.text(font, build.percent() + "%", textLeft + barWidth + 4, barTop - 2, 0xFFFFFFFF);
+
+        // Quem está nela e o que está fazendo; ou por que ninguém está.
+        Component workerLine;
+        if (task.blocked()) {
+            workerLine = Component.translatable("screen.villagemod.village_view.task_blocked");
+        } else if (task.worker().present()) {
+            workerLine = Component.translatable("screen.villagemod.village_view.worker", task.worker().name(),
+                    Component.translatable(phaseKey(task.status(), build)));
+        } else {
+            workerLine = Component.translatable("screen.villagemod.village_view.no_worker");
+        }
+        graphics.text(font, font.substrByWidth(workerLine, textWidth).getString(), textLeft, barTop + 8,
+                task.blocked() ? 0xFFFF8080 : 0xFFAAAAAA);
+
+        int lineY = barTop + 18;
+        // Travada por falta de material: "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
+        if (task.blocked() && !task.missing().isEmpty()) {
+            graphics.text(font, font.substrByWidth(missingText(task.missing()), textWidth).getString(), textLeft, lineY, 0xFFFF6060);
+            lineY += MISSING_LINE_HEIGHT;
+        }
+        // "[+] Materiais (6)": clicável na visão, abre/fecha a lista completa de materiais desta tarefa.
+        List<VillageTasksPayload.MaterialInfo> materials = task.materials();
+        if (!materials.isEmpty()) {
+            boolean expanded = expandedTasks.contains(task.key());
+            Component header = Component.translatable(expanded
+                    ? "screen.villagemod.village_view.materials_open"
+                    : "screen.villagemod.village_view.materials_closed", materials.size());
+            graphics.text(font, header, textLeft, lineY + 1, 0xFFFFE080);
+            if (interactive) {
+                clickAreas.add(new ClickArea(textLeft, lineY - 1, textWidth, MATERIALS_HEADER_HEIGHT, ClickKind.MATERIALS,
+                        task.key(), 0));
+            }
+            lineY += MATERIALS_HEADER_HEIGHT;
+            if (expanded) {
+                int rows = Math.min(materials.size(), MAX_MATERIAL_ROWS);
+                for (int m = 0; m < rows; m++) {
+                    extractMaterialRow(graphics, font, materials.get(m), textLeft, lineY, textWidth);
+                    lineY += MATERIAL_ROW_HEIGHT;
+                }
+                if (materials.size() > MAX_MATERIAL_ROWS) {
+                    graphics.text(font, Component.translatable("screen.villagemod.village_view.materials_more",
+                            materials.size() - MAX_MATERIAL_ROWS), textLeft, lineY + 1, 0xFFAAAAAA);
+                }
+            }
+        }
+    }
+
+    // Cor do quadradinho de prioridade: azul-acinzentado (baixa), verde (normal), laranja (alta), vermelho (urgente).
+    private static int priorityColor(int priority) {
+        if (priority >= 9) {
+            return 0xFFC03838;
+        }
+        if (priority >= 7) {
+            return 0xFFC98226;
+        }
+        if (priority >= 4) {
+            return 0xFF4C8A44;
+        }
+        return 0xFF54647E;
+    }
+
+    // ---- Painel de MORADORES (coluna da esquerda, abaixo do inventário) ----
+    // Uma linha por morador: rosto, nome e o que está fazendo agora.
+    private static void extractResidentsPanel(GuiGraphicsExtractor graphics, Font font, int top, int height,
+                                              boolean interactive) {
+        List<VillageResidentsPayload.ResidentInfo> list = residents == null ? List.of() : residents.residents();
+        int left = PANEL_MARGIN;
+        int maxRows = Math.max(1, (height - BOTTOM_RESERVED - top - 22 - MISSING_LINE_HEIGHT) / RESIDENT_ROW_HEIGHT);
+        int shown = Math.min(list.size(), maxRows);
+        boolean more = shown < list.size();
+        int panelHeight = 22 + Math.max(shown * RESIDENT_ROW_HEIGHT, 14) + (more ? MISSING_LINE_HEIGHT : 0);
+        Component title = Component.translatable("screen.villagemod.village_view.residents", list.size());
+        extractFrame(graphics, font, left, top, RESIDENTS_PANEL_WIDTH, panelHeight, title, residentsPinned, interactive,
+                ClickKind.RESIDENTS_PIN);
+
+        int y = top + 18;
+        if (residents == null) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), left + 7, y + 4, 0xFFAAAAAA);
+            return;
+        }
+        if (list.isEmpty()) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.residents_empty"), left + 7, y + 4, 0xFFAAAAAA);
+            return;
+        }
+        int textWidth = RESIDENTS_PANEL_WIDTH - 26 - 6;
+        for (int i = 0; i < shown; i++) {
+            VillageResidentsPayload.ResidentInfo resident = list.get(i);
+            extractFace(graphics, resident.kind(), resident.variant(), left + 6, y + 1);
+            boolean away = resident.name().isEmpty();
+            Component name = away
+                    ? Component.translatable("screen.villagemod.village_view.resident_away")
+                    : Component.literal(resident.name());
+            graphics.text(font, font.substrByWidth(name, textWidth).getString(), left + 26, y + 1, away ? 0xFFAAAAAA : 0xFFFFFFFF);
+            graphics.text(font, font.substrByWidth(activityText(resident), textWidth).getString(), left + 26, y + 10,
+                    "working".equals(resident.activity()) ? 0xFF7FD46A : 0xFFAAAAAA);
+            y += RESIDENT_ROW_HEIGHT;
+        }
+        if (more) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.residents_more", list.size() - shown),
+                    left + 7, y, 0xFFAAAAAA);
+        }
+    }
+
+    // "Construindo: Casa Pequena", "Livre", "Dormindo"...
+    private static Component activityText(VillageResidentsPayload.ResidentInfo resident) {
+        if ("working".equals(resident.activity())) {
+            Component label = Component.translatable("blueprint." + resident.taskLabel().replace(':', '.'));
+            return Component.translatable("task.villagemod." + resident.taskType(), label);
+        }
+        return Component.translatable("screen.villagemod.village_view.activity." + resident.activity());
+    }
+
+    // O ROSTO de um morador: o quadrado 8x8 que começa em (8, 8) da textura 64x64, desenhado com 16x16 pixels.
+    private static void extractFace(GuiGraphicsExtractor graphics, String kind, int variant, int x, int y) {
+        Identifier skin = SettlerRenderer.textureFor(SettlerKind.fromId(kind), variant);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
+    }
+
     // Uma linha da lista de materiais: ícone, nome e "tem/precisa" (verde se dá, vermelho se falta).
-    private static void extractMaterialRow(GuiGraphicsExtractor graphics, Font font, VillageSitesPayload.MaterialInfo material, int x, int y) {
+    private static void extractMaterialRow(GuiGraphicsExtractor graphics, Font font, VillageTasksPayload.MaterialInfo material,
+                                           int x, int y, int rowWidth) {
         ItemStack stack = stackOf(material.item());
         if (!stack.isEmpty()) {
             graphics.item(stack, x, y);
@@ -542,7 +734,7 @@ public final class VillagePanels {
         int color = material.enough() ? 0xFF7FD46A : 0xFFFF6060;
         // Quantidade à direita: "30/49" = a vila tem 30 de 49 que a obra ainda precisa.
         String amount = material.available() + "/" + material.remaining();
-        int rightEdge = x + SITES_PANEL_WIDTH - 26 - 8;
+        int rightEdge = x + rowWidth;
         graphics.text(font, amount, rightEdge - font.width(amount), y + 4, color);
         // Nome do item, cortado se for comprido demais para caber antes da quantidade.
         Component name = stack.isEmpty() ? Component.literal(material.item()) : stack.getHoverName();
@@ -550,16 +742,15 @@ public final class VillagePanels {
         graphics.text(font, font.substrByWidth(name, nameWidth).getString(), x + 18, y + 4, 0xFFDDDDDD);
     }
 
-    // Chave de tradução do que o construtor está fazendo.
-    private static String phaseKey(String status, VillageSitesPayload.SiteInfo site) {
+    // Chave de tradução do que o trabalhador está fazendo.
+    private static String phaseKey(String status, VillageTasksPayload.BuildInfo build) {
         return switch (status) {
             case "fetching" -> "screen.villagemod.village_view.phase_fetching";
             case "waiting" -> "screen.villagemod.village_view.phase_waiting";
             case "building" -> "screen.villagemod.village_view.phase_building";
             case "clearing" -> "screen.villagemod.village_view.phase_clearing";
-            // Status ainda desconhecido (o construtor não trabalhou desde que o mundo abriu):
-            // deduz pela fase da obra.
-            default -> site.clearing()
+            // Status ainda desconhecido (ninguém trabalhou nela desde que o mundo abriu): deduz pela fase.
+            default -> build.clearing()
                     ? "screen.villagemod.village_view.phase_clearing"
                     : "screen.villagemod.village_view.phase_building";
         };

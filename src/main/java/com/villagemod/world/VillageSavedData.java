@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
+import com.villagemod.core.work.WorkTask;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageChest;
@@ -41,14 +42,16 @@ public class VillageSavedData extends SavedData {
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("items", Map.of()).forGetter(VillageChest::items)
     ).apply(instance, (x, y, z, items) -> new VillageChest(new BlockCoord(x, y, z), items)));
 
-    // Uma obra: {blueprint: "villagemod:small_house", x: .., y: .., z: .., progress: 42}.
+    // Uma obra: {blueprint: "villagemod:small_house", x: .., y: .., z: .., progress: 42, priority: 5}.
     private static final Codec<ConstructionSite> SITE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.fieldOf("blueprint").forGetter(ConstructionSite::blueprintId),
             Codec.INT.fieldOf("x").forGetter(site -> site.origin().x()),
             Codec.INT.fieldOf("y").forGetter(site -> site.origin().y()),
             Codec.INT.fieldOf("z").forGetter(site -> site.origin().z()),
-            Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress)
-    ).apply(instance, (blueprint, x, y, z, progress) -> new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress)));
+            Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress),
+            Codec.INT.optionalFieldOf("priority", WorkTask.DEFAULT_PRIORITY).forGetter(ConstructionSite::priority)
+    ).apply(instance, (blueprint, x, y, z, progress, priority) ->
+            new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress, priority)));
 
     // Um prédio pronto (H4.4): {blueprint: "villagemod:test_house_1", x: .., y: .., z: ..}.
     private static final Codec<Building> BUILDING_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -71,17 +74,18 @@ public class VillageSavedData extends SavedData {
             UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents),
             // Baús da H3.3, também opcionais para os mundos salvos antes dela.
             CHEST_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests),
-            // Obras e construtor da H4.2 (opcionais para mundos salvos antes dela).
+            // Obras da H4.2 (opcionais para mundos salvos antes dela). O antigo campo "builder"
+            // (construtor fixo) não existe mais: quem trabalha é decidido pelo quadro de tarefas.
+            // Saves antigos com "builder" continuam abrindo: campos desconhecidos são ignorados.
             SITE_CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(Village::sites),
-            UUIDUtil.CODEC.optionalFieldOf("builder").forGetter(village -> Optional.ofNullable(village.builder())),
             // Tipo de cada morador: {"<uuid>": "man"}. As chaves de um mapa salvo precisam ser texto,
             // por isso o UUID vai no formato de texto (STRING_CODEC).
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.STRING).optionalFieldOf("resident_kinds", Map.of())
                     .forGetter(Village::residentKinds),
             // Prédios prontos da H4.4 (opcional para mundos salvos antes dela).
             BUILDING_CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(Village::buildings)
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder, kinds, buildings) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null), kinds, buildings)));
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -187,7 +191,7 @@ public class VillageSavedData extends SavedData {
     // ---- Obras (H4.2) ----
 
     public ConstructionSite startConstruction(Village village, String blueprintId, BlockCoord origin) {
-        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0);
+        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY);
         village.addSite(site);
         setDirty();
         return site;
@@ -213,9 +217,12 @@ public class VillageSavedData extends SavedData {
         setDirty();
     }
 
-    public void setBuilder(Village village, @Nullable UUID builder) {
-        village.setBuilder(builder);
-        setDirty();
+    // O jogador mudou a prioridade de uma obra no painel.
+    public void setPriority(ConstructionSite site, int priority) {
+        if (site.priority() != WorkTask.clampPriority(priority)) {
+            site.setPriority(priority);
+            setDirty();
+        }
     }
 
     // Atualiza a cópia do conteúdo de um baú. Só marca para salvar se algo mudou.

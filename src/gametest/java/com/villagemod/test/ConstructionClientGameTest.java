@@ -80,7 +80,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.runOnClient(client -> {
                 IsometricViewScreen screen = (IsometricViewScreen) client.gui.screen();
-                screen.toggleSites();
+                screen.toggleTasks();
                 screen.toggleMaterials();
             });
             context.waitTicks(40);
@@ -108,7 +108,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 IsometricViewScreen screen = (IsometricViewScreen) client.gui.screen();
                 screen.toggleInventory();
-                screen.toggleSites();
+                screen.toggleTasks();
                 screen.toggleMaterials(); // abre a lista completa de materiais
             });
             context.waitTicks(40);

@@ -67,7 +67,9 @@ public class IsometricViewScreen extends Screen {
     @Nullable
     private Button inventoryButton;
     @Nullable
-    private Button sitesButton;
+    private Button tasksButton;
+    @Nullable
+    private Button residentsButton;
 
     // O que precisamos guardar para devolver tudo como estava ao sair.
     @Nullable
@@ -100,12 +102,16 @@ public class IsometricViewScreen extends Screen {
         VillagePanels.toggleInventory();
     }
 
-    public void toggleSites() {
-        VillagePanels.toggleSites();
+    public void toggleTasks() {
+        VillagePanels.toggleTasks();
+    }
+
+    public void toggleResidents() {
+        VillagePanels.toggleResidents();
     }
 
     public void toggleMaterials() {
-        VillagePanels.toggleMaterials();
+        VillagePanels.toggleAllMaterials();
     }
 
     // Chamado ao abrir a tela (e de novo se a janela mudar de tamanho).
@@ -140,9 +146,13 @@ public class IsometricViewScreen extends Screen {
                 .bounds(8, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
                 .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.inventory")))
                 .build());
-        sitesButton = addRenderableWidget(Button.builder(Component.empty(), button -> VillagePanels.toggleSites())
+        tasksButton = addRenderableWidget(Button.builder(Component.empty(), button -> VillagePanels.toggleTasks())
                 .bounds(8 + BUTTON_SIZE + 4, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
-                .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.sites")))
+                .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.tasks_button")))
+                .build());
+        residentsButton = addRenderableWidget(Button.builder(Component.empty(), button -> VillagePanels.toggleResidents())
+                .bounds(8 + (BUTTON_SIZE + 4) * 2, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
+                .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.residents_button")))
                 .build());
     }
 
@@ -248,10 +258,11 @@ public class IsometricViewScreen extends Screen {
         return super.keyPressed(event); // ESC e o resto: comportamento normal de tela
     }
 
-    // Clique: primeiro os painéis (alfinetes, linha "Materiais"), depois os botões.
+    // Clique: primeiro os painéis (alfinetes, prioridades, linha "Materiais"), depois os botões.
+    // event.button(): 0 = esquerdo, 1 = direito (o direito diminui a prioridade).
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (VillagePanels.mouseClicked(event.x(), event.y())) {
+        if (VillagePanels.mouseClicked(event.x(), event.y(), event.button())) {
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -277,7 +288,7 @@ public class IsometricViewScreen extends Screen {
         // Depois de um clique, o jogo deixa o botão "em foco" (com borda branca) para sempre.
         // Tiramos esse foco e desenhamos NOSSA borda branca só nos botões com painel aberto
         // (o foco não serviria: só um botão pode ter foco, e os dois painéis podem estar abertos juntos).
-        if (getFocused() == inventoryButton || getFocused() == sitesButton) {
+        if (getFocused() == inventoryButton || getFocused() == tasksButton || getFocused() == residentsButton) {
             setFocused(null);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
@@ -287,7 +298,8 @@ public class IsometricViewScreen extends Screen {
         // Ícones por cima dos botões (um item desenhado ocupa 16x16; o botão tem 20x20)
         // e a borda branca quando o painel daquele botão está aberto.
         extractButtonIcon(graphics, inventoryButton, chestIcon(), VillagePanels.inventoryOpen());
-        extractButtonIcon(graphics, sitesButton, VillagePanels.constructionIcon(), VillagePanels.sitesOpen());
+        extractButtonIcon(graphics, tasksButton, VillagePanels.constructionIcon(), VillagePanels.tasksOpen());
+        extractButtonIcon(graphics, residentsButton, VillagePanels.residentsIcon(), VillagePanels.residentsOpen());
 
         VillagePanels.extract(graphics, font, width, height, true, mouseX, mouseY);
     }

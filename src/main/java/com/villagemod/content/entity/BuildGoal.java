@@ -37,12 +37,12 @@ import java.util.Optional;
 //   BUSCAR      -> não tem o bloco que precisa? Monta uma "lista de compras" com os próximos
 //                  blocos da obra (até 64 itens), vai até um baú da vila e PEGA esses itens
 //   CONSTRUIR   -> coloca os blocos gastando o que carrega; quando acaba, volta a BUSCAR
-//   ESPERAR     -> nenhum baú tem o bloco que ele precisa: avisa no painel o que falta,
-//                  vai fazer outras coisas e tenta de novo depois
-//   DEVOLVER    -> a obra acabou e ainda sobrou material: guarda no baú da vila
+//   ESPERAR     -> nenhum baú tem o bloco que ele precisa: avisa no painel o que falta e TRAVA
+//                  a obra por um tempo (ela sai do quadro de tarefas e ele recebe outra tarefa)
+//   DEVOLVER    -> ficou sem obra e ainda tem material: guarda no baú da vila
 //
-// Quem é o construtor? A vila guarda isso (Village.builder). Se a vila ainda não tem construtor
-// e há uma obra, o primeiro morador livre que passar por aqui assume o posto.
+// Qual obra? A que o quadro de tarefas deu para ELE (Village.taskOf, decidido pelo VillageWork).
+// Assim cada morador pode tocar uma obra diferente, na ordem das prioridades.
 public class BuildGoal extends Goal {
 
     // Um bloco a cada 8 ticks = 2,5 blocos por segundo.
@@ -53,8 +53,10 @@ public class BuildGoal extends Goal {
     // Se não conseguir chegar perto em 10 segundos (caminho bloqueado), age assim mesmo,
     // para a obra nunca travar para sempre.
     private static final int STUCK_TICKS = 200;
-    // Faltou material: tenta de novo depois de 5 segundos.
+    // Baús cheios na hora de devolver: tenta de novo depois de 5 segundos.
     private static final int RETRY_TICKS = 100;
+    // Faltou material: a obra fica travada por 10 segundos antes de alguém tentar de novo.
+    private static final int BLOCKED_TICKS = 200;
 
     private final SettlerEntity settler;
     @Nullable
@@ -62,7 +64,7 @@ public class BuildGoal extends Goal {
     private int workCooldown;
     private int repathCooldown;
     private int ticksWithoutReach;
-    // Antes deste momento (tempo do jogo) ele não volta a trabalhar: está esperando material.
+    // Antes deste momento (tempo do jogo) ele não volta a trabalhar (baús cheios ao devolver).
     private long retryAt;
 
     public BuildGoal(SettlerEntity settler) {
@@ -215,7 +217,8 @@ public class BuildGoal extends Goal {
         }
     }
 
-    // ESPERAR: avisa no painel o que falta nos baús e larga a obra por alguns segundos.
+    // ESPERAR: avisa no painel o que falta nos baús e TRAVA a obra por alguns segundos. Travada, ela
+    // sai do quadro de tarefas: o canContinueToUse fica false e o distribuidor dá outra tarefa a ele.
     private void waitForMaterials(ServerLevel level, Village village, Map<Item, Integer> shopping) {
         Map<Item, Integer> available = VillageChests.totals(level, village);
         Map<String, Integer> missing = new LinkedHashMap<>();
@@ -226,7 +229,7 @@ public class BuildGoal extends Goal {
             }
         });
         site.setStatus("waiting", missing);
-        retryAt = level.getGameTime() + RETRY_TICKS; // canContinueToUse fica false: ele vai passear
+        site.blockUntil(level.getGameTime() + BLOCKED_TICKS);
         settler.getNavigation().stop();
     }
 
@@ -347,25 +350,20 @@ public class BuildGoal extends Goal {
         return new BlockPos(x, y, z);
     }
 
-    // A obra que ESTE morador deve tocar: a primeira obra da vila dele, se ele for o construtor.
-    // Se a vila ainda não tem construtor, ele assume o posto.
+    // A obra que ESTE morador deve tocar: a tarefa que o quadro de tarefas deu para ele
+    // (null = ele não tem tarefa de construir agora, ou a obra está travada por falta de material).
     @Nullable
     private ConstructionSite findMySite(ServerLevel level) {
         if (settler.getVillageId() == SettlerEntity.NO_VILLAGE) {
             return null;
         }
-        VillageSavedData villages = VillageSavedData.get(level.getServer());
-        Village village = villages.findById(settler.getVillageId()).orElse(null);
-        if (village == null || village.sites().isEmpty()) {
+        Village village = VillageSavedData.get(level.getServer()).findById(settler.getVillageId()).orElse(null);
+        if (village == null) {
             return null;
         }
-        if (village.builder() == null) {
-            villages.setBuilder(village, settler.getUUID()); // vira o construtor da vila
-        }
-        if (!settler.getUUID().equals(village.builder())) {
-            return null; // a vila já tem outro construtor
-        }
-        return village.sites().get(0);
+        String task = village.taskOf(settler.getUUID());
+        ConstructionSite mine = task == null ? null : village.findSite(task);
+        return mine == null || mine.isBlocked(level.getGameTime()) ? null : mine;
     }
 
     // Pode trabalhar agora? Acordado, no servidor, de dia e sem estar esperando material.

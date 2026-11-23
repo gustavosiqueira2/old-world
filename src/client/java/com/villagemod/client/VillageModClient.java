@@ -6,8 +6,9 @@ import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.client.view.VillagePanels;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.VillageInventoryPayload;
-import com.villagemod.network.VillageSitesPayload;
+import com.villagemod.network.VillageResidentsPayload;
 import com.villagemod.network.VillageSummaryPayload;
+import com.villagemod.network.VillageTasksPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
@@ -35,14 +36,16 @@ public class VillageModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(OpenVillageViewPayload.TYPE,
                 (payload, context) -> context.client().setScreenAndShow(new IsometricViewScreen(payload)));
 
-        // Painéis da vila (inventário e construções): desenho no HUD quando fixados e atualização
+        // Painéis da vila (inventário, tarefas e moradores): desenho no HUD quando fixados e atualização
         // a cada segundo. As respostas do servidor vão direto para eles (eles conferem se a resposta
         // é da vila certa, porque o jogador pode ter trocado de vila antes da resposta chegar).
         VillagePanels.initialize();
         ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE,
                 (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.villageName(), payload.items()));
-        ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE,
-                (payload, context) -> VillagePanels.receiveSites(payload));
+        ClientPlayNetworking.registerGlobalReceiver(VillageTasksPayload.TYPE,
+                (payload, context) -> VillagePanels.receiveTasks(payload));
+        ClientPlayNetworking.registerGlobalReceiver(VillageResidentsPayload.TYPE,
+                (payload, context) -> VillagePanels.receiveResidents(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageSummaryPayload.TYPE,
                 (payload, context) -> VillagePanels.receiveSummary(payload));
     }
