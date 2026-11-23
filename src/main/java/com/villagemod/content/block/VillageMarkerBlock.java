@@ -1,6 +1,7 @@
 package com.villagemod.content.block;
 
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.villagemod.registry.ModEntities;
 import com.villagemod.core.village.VillageNames;
@@ -19,6 +20,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
@@ -55,6 +58,9 @@ public class VillageMarkerBlock extends Block {
         String name = VillageNames.randomName(ThreadLocalRandom.current());
         Village village = villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
 
+        // O primeiro baú da vila, em cima do marco, já ligado a ela.
+        placeVillageChest(serverLevel, village, pos, placer);
+
         // Os primeiros moradores chegam junto com a fundação.
         for (int i = 0; i < FOUNDING_SETTLERS; i++) {
             spawnResident(serverLevel, village, pos);
@@ -64,6 +70,22 @@ public class VillageMarkerBlock extends Block {
 
         // Avisa todos os jogadores desta dimensão.
         broadcast(serverLevel, Component.translatable("message.villagemod.village_founded", name));
+    }
+
+    // Coloca um baú no bloco de cima do marco e liga ele à vila.
+    // Se o espaço estiver ocupado (por exemplo, o marco foi colocado embaixo de um teto), não coloca.
+    private static void placeVillageChest(ServerLevel level, Village village, BlockPos marker, @Nullable LivingEntity placer) {
+        BlockPos chestPos = marker.above();
+        if (!level.getBlockState(chestPos).canBeReplaced()) {
+            return;
+        }
+        BlockState chest = Blocks.CHEST.defaultBlockState();
+        if (placer != null) {
+            // A frente do baú (a fechadura) fica virada para quem colocou o marco.
+            chest = chest.setValue(ChestBlock.FACING, placer.getDirection().getOpposite());
+        }
+        level.setBlockAndUpdate(chestPos, chest);
+        villages(level).addChest(village, new BlockCoord(chestPos.getX(), chestPos.getY(), chestPos.getZ()));
     }
 
     // Faz nascer um morador num lugar aleatório perto do marco, já como morador da vila.

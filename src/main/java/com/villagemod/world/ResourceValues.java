@@ -1,11 +1,15 @@
 package com.villagemod.world;
 
+import com.villagemod.core.economy.ResourceStock;
 import com.villagemod.core.economy.ResourceType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Map;
 import java.util.Optional;
 
 // Quanto cada item do Minecraft vale em recursos abstratos da vila.
@@ -40,6 +44,21 @@ public final class ResourceValues {
         if (food != null && food.nutrition() > 0) {
             return Optional.of(new Value(ResourceType.FOOD, food.nutrition()));
         }
-        return Optional.empty(); // a vila não sabe usar este item: ele fica no baú
+        return Optional.empty(); // a vila não sabe usar este item
+    }
+
+    // Resumo em recursos de uma lista de itens ({"minecraft:oak_log": 10} -> madeira 40).
+    // Itens desconhecidos (ou de um mod que foi removido) não contam.
+    public static ResourceStock summarize(Map<String, Integer> items) {
+        ResourceStock stock = new ResourceStock();
+        items.forEach((id, count) -> {
+            Identifier identifier = Identifier.tryParse(id);
+            if (identifier == null || !BuiltInRegistries.ITEM.containsKey(identifier)) {
+                return;
+            }
+            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(identifier));
+            valueOf(stack).ifPresent(value -> stock.add(value.type(), value.amount() * count));
+        });
+        return stock;
     }
 }

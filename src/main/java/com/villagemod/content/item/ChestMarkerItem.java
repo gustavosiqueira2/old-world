@@ -2,7 +2,7 @@ package com.villagemod.content.item;
 
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
-import com.villagemod.world.VillageChestCollector;
+import com.villagemod.world.VillageChestScanner;
 import com.villagemod.world.VillageSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -34,7 +34,7 @@ public class ChestMarkerItem extends Item {
         Player player = context.getPlayer();
         if (context.getLevel() instanceof ServerLevel level && player != null) {
             VillageSavedData villages = VillageSavedData.get(level.getServer());
-            Optional<Village> village = villages.findContaining(VillageChestCollector.dimensionId(level), pos.getX(), pos.getZ());
+            Optional<Village> village = villages.findContaining(VillageChestScanner.dimensionId(level), pos.getX(), pos.getZ());
             if (village.isEmpty()) {
                 player.sendSystemMessage(Component.translatable("message.villagemod.chest_outside_village"));
             } else {

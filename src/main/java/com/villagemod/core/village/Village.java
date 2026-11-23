@@ -1,10 +1,11 @@
 package com.villagemod.core.village;
 
-import com.villagemod.core.economy.ResourceStock;
-
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 // Uma vila. Java puro: nada de Fabric nem de Minecraft aqui.
@@ -25,12 +26,11 @@ public class Village {
     // Os moradores, pelo UUID (o identificador único que toda entidade do Minecraft tem).
     // UUID é uma classe do próprio Java (java.util), então pode ficar no core.
     private final List<UUID> residents;
-    // Os baús da vila (na mesma dimensão do marco) e o estoque de recursos.
-    private final List<BlockCoord> chests;
-    private final ResourceStock stock;
+    // Os baús da vila (na mesma dimensão do marco), cada um com a cópia do seu conteúdo.
+    private final List<VillageChest> chests;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
-                   List<UUID> residents, List<BlockCoord> chests, ResourceStock stock) {
+                   List<UUID> residents, List<VillageChest> chests) {
         this.id = id;
         this.name = name;
         this.dimension = dimension;
@@ -40,28 +40,39 @@ public class Village {
         this.radius = radius;
         this.residents = new ArrayList<>(residents); // cópia: a vila controla a própria lista
         this.chests = new ArrayList<>(chests);
-        this.stock = stock;
     }
 
-    public List<BlockCoord> chests() {
+    public List<VillageChest> chests() {
         return Collections.unmodifiableList(chests);
     }
 
-    // Liga ou desliga um baú. Devolve true se agora ele É um baú da vila.
-    public boolean toggleChest(BlockCoord chest) {
-        if (chests.remove(chest)) {
-            return false;
+    public boolean hasChest(BlockCoord pos) {
+        return chests.stream().anyMatch(chest -> chest.pos().equals(pos));
+    }
+
+    // Liga um baú à vila (se ainda não estiver ligado).
+    public void addChest(BlockCoord pos) {
+        if (!hasChest(pos)) {
+            chests.add(new VillageChest(pos, Map.of()));
         }
-        chests.add(chest);
-        return true;
     }
 
-    public void removeChest(BlockCoord chest) {
-        chests.remove(chest);
+    public void removeChest(BlockCoord pos) {
+        chests.removeIf(chest -> chest.pos().equals(pos));
     }
 
-    public ResourceStock stock() {
-        return stock;
+    // Tudo o que existe em todos os baús da vila, somado: {"minecraft:oak_log": 40, ...}.
+    // Ordenado do item com mais unidades para o com menos.
+    public Map<String, Integer> totalItems() {
+        Map<String, Integer> total = new HashMap<>();
+        for (VillageChest chest : chests) {
+            chest.items().forEach((item, count) -> total.merge(item, count, Integer::sum));
+        }
+        Map<String, Integer> sorted = new LinkedHashMap<>();
+        total.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
+        return sorted;
     }
 
     // A posição está dentro do raio da vila? Conta só a distância na horizontal (x e z),

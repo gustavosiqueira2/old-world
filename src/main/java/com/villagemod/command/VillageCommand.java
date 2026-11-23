@@ -3,7 +3,13 @@ package com.villagemod.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.villagemod.core.economy.ResourceStock;
 import com.villagemod.core.economy.ResourceType;
+import com.villagemod.world.ResourceValues;
+import com.villagemod.world.VillageChestScanner;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.villagemod.core.village.Village;
 import com.villagemod.debug.VillageDebug;
@@ -15,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // O comando /village. Os comandos do Minecraft usam a biblioteca "Brigadier":
@@ -63,15 +70,39 @@ public final class VillageCommand {
         return info(source, village.get());
     }
 
-    // Mostra os dados de uma vila: nome, moradores, baús e o estoque de cada recurso.
+    // Mostra os dados de uma vila: nome, moradores, baús, tudo o que tem nos baús e o resumo em recursos.
     private static int info(CommandSourceStack source, Village village) {
+        // Lê os baús agora (os que estiverem carregados), para mostrar o conteúdo atualizado.
+        VillageChestScanner.scan(source.getServer(), village);
+
         source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.header",
                 village.id(), village.name(), village.residents().size(), village.chests().size()), false);
+
+        Map<String, Integer> items = village.totalItems();
+        if (items.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.empty"), false);
+            return 1;
+        }
+        // Um item por linha: "  40x Tronco de Carvalho" (o nome vem traduzido no idioma do jogador).
+        items.forEach((id, count) -> source.sendSuccess(() -> Component.translatable(
+                "command.villagemod.village.info.item", count, itemName(id)), false));
+
+        // Resumo: quanto tudo isso vale em recursos da vila.
+        ResourceStock summary = ResourceValues.summarize(items);
         for (ResourceType type : ResourceType.values()) {
             source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.resource",
-                    Component.translatable("resource.villagemod." + type.id()), village.stock().get(type)), false);
+                    Component.translatable("resource.villagemod." + type.id()), summary.get(type)), false);
         }
         return 1;
+    }
+
+    // O nome de um item a partir do id ("minecraft:oak_log" -> "Tronco de Carvalho").
+    private static Component itemName(String id) {
+        Identifier identifier = Identifier.tryParse(id);
+        if (identifier == null || !BuiltInRegistries.ITEM.containsKey(identifier)) {
+            return Component.literal(id); // item de um mod que não está mais instalado: mostra o id
+        }
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(identifier)).getHoverName();
     }
 
     // Liga ou desliga o desenho dos limites das vilas para quem digitou o comando.

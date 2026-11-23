@@ -2,10 +2,9 @@ package com.villagemod.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.villagemod.core.economy.ResourceStock;
-import com.villagemod.core.economy.ResourceType;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
+import com.villagemod.core.village.VillageChest;
 import com.villagemod.core.village.VillageManager;
 import com.villagemod.registry.ModRegistry;
 import net.minecraft.core.UUIDUtil;
@@ -14,6 +13,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,19 +25,18 @@ import java.util.UUID;
 // Sem isso, a mudança se perde ao fechar o mundo.
 public class VillageSavedData extends SavedData {
 
-    // CODEC: a "receita" de como transformar uma Village em dados salvos e vice-versa.
+    // CODEC: a "receita" de como transformar os dados em arquivo salvo e vice-versa.
     // Cada fieldOf("nome") vira um campo no arquivo; forGetter diz de onde ler o valor ao salvar;
-    // apply(..., Village::new) diz como montar a Village de volta ao carregar.
-    // Uma posição de baú: {x: 1, y: 64, z: -3}.
-    private static final Codec<BlockCoord> COORD_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.fieldOf("x").forGetter(BlockCoord::x),
-            Codec.INT.fieldOf("y").forGetter(BlockCoord::y),
-            Codec.INT.fieldOf("z").forGetter(BlockCoord::z)
-    ).apply(instance, BlockCoord::new));
+    // apply(..., ::new) diz como montar o objeto de volta ao carregar.
 
-    // O estoque: {wood: 12, stone: 30}. xmap converte entre o Map salvo e o ResourceStock do core.
-    private static final Codec<ResourceStock> STOCK_CODEC = Codec.unboundedMap(Codec.STRING, Codec.INT)
-            .xmap(ResourceStock::fromMap, ResourceStock::toMap);
+    // Um baú da vila: {x: 1, y: 64, z: -3, items: {"minecraft:oak_log": 12}}.
+    // "items" é opcional: baús salvos na primeira versão da H3.3 só tinham x, y, z.
+    private static final Codec<VillageChest> CHEST_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("x").forGetter(chest -> chest.pos().x()),
+            Codec.INT.fieldOf("y").forGetter(chest -> chest.pos().y()),
+            Codec.INT.fieldOf("z").forGetter(chest -> chest.pos().z()),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("items", Map.of()).forGetter(VillageChest::items)
+    ).apply(instance, (x, y, z, items) -> new VillageChest(new BlockCoord(x, y, z), items)));
 
     private static final Codec<Village> VILLAGE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Village::id),
@@ -50,11 +49,9 @@ public class VillageSavedData extends SavedData {
             // optionalFieldOf: se o campo não existir no arquivo (vilas salvas antes da H3.2),
             // usa a lista vazia em vez de dar erro. Assim mundos antigos continuam abrindo.
             UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents),
-            // Campos da H3.3, também opcionais para os mundos salvos antes dela.
-            COORD_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests),
-            STOCK_CODEC.optionalFieldOf("stock").forGetter(village -> Optional.of(village.stock()))
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, stock) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, stock.orElseGet(ResourceStock::new))));
+            // Baús da H3.3, também opcionais para os mundos salvos antes dela.
+            CHEST_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests)
+    ).apply(instance, Village::new));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -122,9 +119,21 @@ public class VillageSavedData extends SavedData {
 
     // Liga/desliga um baú da vila. Devolve true se agora ele é baú da vila.
     public boolean toggleChest(Village village, BlockCoord chest) {
-        boolean marked = village.toggleChest(chest);
+        boolean marked;
+        if (village.hasChest(chest)) {
+            village.removeChest(chest);
+            marked = false;
+        } else {
+            village.addChest(chest);
+            marked = true;
+        }
         setDirty();
         return marked;
+    }
+
+    public void addChest(Village village, BlockCoord chest) {
+        village.addChest(chest);
+        setDirty();
     }
 
     public void removeChest(Village village, BlockCoord chest) {
@@ -132,9 +141,11 @@ public class VillageSavedData extends SavedData {
         setDirty();
     }
 
-    public void addResource(Village village, ResourceType type, int amount) {
-        village.stock().add(type, amount);
-        setDirty();
+    // Atualiza a cópia do conteúdo de um baú. Só marca para salvar se algo mudou.
+    public void updateChestItems(VillageChest chest, Map<String, Integer> items) {
+        if (chest.updateItems(items)) {
+            setDirty();
+        }
     }
 
     public Optional<Village> findByMarker(String dimension, int x, int y, int z) {
