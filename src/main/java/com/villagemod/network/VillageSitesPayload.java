@@ -6,12 +6,19 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // PACOTE DE REDE (servidor -> cliente): as obras de uma vila, para o painel de construções.
-//   builderName -> nome do construtor da vila ("" se a vila ainda não tem)
-//   sites       -> as obras, em ordem: a primeira é a que está em andamento, as outras estão na fila
-public record VillageSitesPayload(int villageId, String builderName, List<SiteInfo> sites) implements CustomPacketPayload {
+//   builderName           -> nome do construtor da vila ("" se a vila não tem ou ele não está carregado)
+//   builderKind/Variant   -> tipo ("man", "woman", "child") e textura dele, para desenhar o ROSTO no painel
+//   status                -> o que ele está fazendo na obra atual: "clearing", "fetching", "building", "waiting"
+//   missing               -> o que falta nos baús para continuar: {"minecraft:oak_planks": 20}
+//   sites                 -> as obras, em ordem: a primeira é a que está em andamento, as outras estão na fila
+public record VillageSitesPayload(int villageId, String builderName, String builderKind, int builderVariant,
+                                  String status, Map<String, Integer> missing, List<SiteInfo> sites)
+        implements CustomPacketPayload {
 
     // Uma obra: qual planta, onde, e o progresso. A obra tem duas fases (veja ConstructionPlans):
     // primeiro "clearSteps" passos de LIMPEZA, depois "buildSteps" passos de CONSTRUÇÃO.
@@ -47,6 +54,10 @@ public record VillageSitesPayload(int villageId, String builderName, List<SiteIn
     public static final StreamCodec<RegistryFriendlyByteBuf, VillageSitesPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, VillageSitesPayload::villageId,
             ByteBufCodecs.STRING_UTF8, VillageSitesPayload::builderName,
+            ByteBufCodecs.STRING_UTF8, VillageSitesPayload::builderKind,
+            ByteBufCodecs.VAR_INT, VillageSitesPayload::builderVariant,
+            ByteBufCodecs.STRING_UTF8, VillageSitesPayload::status,
+            ByteBufCodecs.map(LinkedHashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), VillageSitesPayload::missing,
             SiteInfo.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageSitesPayload::sites,
             VillageSitesPayload::new);
 

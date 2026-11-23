@@ -1,7 +1,10 @@
 package com.villagemod.client.view;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.villagemod.client.render.SettlerRenderer;
+import com.villagemod.core.village.SettlerKind;
 import com.villagemod.network.OpenVillageViewPayload;
+import net.minecraft.client.renderer.RenderPipelines;
 import com.villagemod.network.RequestVillageInventoryPayload;
 import com.villagemod.network.RequestVillageSitesPayload;
 import com.villagemod.network.VillageSitesPayload;
@@ -80,6 +83,7 @@ public class IsometricViewScreen extends Screen {
     private static final ItemStack CONSTRUCTION_ICON = new ItemStack(Items.BRICKS);
     private static final int SITES_PANEL_WIDTH = 190;
     private static final int SITE_ROW_HEIGHT = 26;
+    private static final int MISSING_LINE_HEIGHT = 10; // linha extra "Faltam: ..." quando falta material
     private static final int MAX_SITE_ROWS = 6;
     private static final int SITES_REFRESH_TICKS = 20; // pede dados novos a cada 1 segundo
     private boolean sitesOpen;
@@ -330,12 +334,16 @@ public class IsometricViewScreen extends Screen {
     }
 
     // O painel de construções, no canto superior direito: uma linha por obra.
-    //   obra em andamento: nome, construtor, barra de progresso e porcentagem
-    //   obras na fila: nome e "na fila"
+    //   obra em andamento: ROSTO do construtor, nome, barra de progresso, o que ele está fazendo
+    //                      e, se for o caso, o material que está faltando nos baús (em vermelho)
+    //   obras na fila: ícone de tijolos, nome e "na fila"
     private void extractSitesPanel(GuiGraphicsExtractor graphics) {
         List<VillageSitesPayload.SiteInfo> list = sites == null ? List.of() : sites.sites();
         int rows = Math.max(1, Math.min(list.size(), MAX_SITE_ROWS));
-        int panelHeight = rows * SITE_ROW_HEIGHT + 22;
+        boolean missing = sites != null && !list.isEmpty() && !sites.missing().isEmpty();
+        // A obra em andamento ganha uma linha a mais quando falta material.
+        int extra = missing ? MISSING_LINE_HEIGHT : 0;
+        int panelHeight = rows * SITE_ROW_HEIGHT + extra + 22;
         int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
         int top = PANEL_MARGIN;                               // presa em cima
 
@@ -354,41 +362,86 @@ public class IsometricViewScreen extends Screen {
             return;
         }
 
+        int y = rowTop;
         for (int i = 0; i < rows; i++) {
             VillageSitesPayload.SiteInfo site = list.get(i);
-            int y = rowTop + i * SITE_ROW_HEIGHT;
-            // Ícone de tijolos e o nome da planta ("Casa Pequena").
-            graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
-            graphics.text(font, Component.translatable("blueprint." + site.blueprintId().replace(':', '.')), left + 26, y + 1, 0xFFFFFFFF);
+            Component name = Component.translatable("blueprint." + site.blueprintId().replace(':', '.'));
 
             if (i == 0) {
-                // A primeira obra é a que o construtor está fazendo: barra de progresso.
+                // A obra em andamento: o rosto do construtor no lugar do ícone (tijolos se não há construtor).
+                if (sites.builderKind().isEmpty()) {
+                    graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
+                } else {
+                    // blit de um PEDAÇO da textura do morador: o rosto é o quadrado 8x8 que começa
+                    // em (8, 8) da textura 64x64. Desenhamos ele com 16x16 pixels na tela.
+                    Identifier skin = SettlerRenderer.textureFor(SettlerKind.fromId(sites.builderKind()), sites.builderVariant());
+                    graphics.blit(RenderPipelines.GUI_TEXTURED, skin, left + 6, y + 1, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
+                }
+                graphics.text(font, name, left + 26, y + 1, 0xFFFFFFFF);
+
+                // Barra de progresso: laranja limpando, verde construindo, vermelha faltando material.
+                boolean waiting = "waiting".equals(sites.status());
                 int barLeft = left + 26;
                 int barWidth = SITES_PANEL_WIDTH - 26 - 36;
                 int barTop = y + 12;
                 int filled = barWidth * site.percent() / 100;
-                // Cor da barra: laranja limpando o terreno, verde construindo.
-                int barColor = site.clearing() ? 0xFFD9902B : 0xFF5FBF4A;
+                int barColor = waiting ? 0xFFD04040 : site.clearing() ? 0xFFD9902B : 0xFF5FBF4A;
                 graphics.fill(barLeft, barTop, barLeft + barWidth, barTop + 5, 0xFF3A3A3A);       // fundo da barra
                 graphics.fill(barLeft, barTop, barLeft + filled, barTop + 5, barColor);           // parte pronta
                 graphics.text(font, site.percent() + "%", barLeft + barWidth + 4, barTop - 2, 0xFFFFFFFF);
-                // Fase da obra e quem está construindo (ou "esperando" se não há construtor carregado).
-                Component phase = Component.translatable(site.clearing()
-                        ? "screen.villagemod.village_view.phase_clearing"
-                        : "screen.villagemod.village_view.phase_building");
+
+                // Quem é o construtor e o que ele está fazendo agora.
+                Component phase = Component.translatable(phaseKey(sites.status(), site));
                 Component builder = sites.builderName().isEmpty()
                         ? Component.translatable("screen.villagemod.village_view.no_builder", phase)
                         : Component.translatable("screen.villagemod.village_view.builder", sites.builderName(), phase);
                 graphics.text(font, builder, barLeft, barTop + 7, 0xFFAAAAAA);
+
+                // Faltando material: "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
+                if (missing) {
+                    graphics.text(font, missingText(sites.missing()), barLeft, barTop + 17, 0xFFFF6060);
+                }
+                y += SITE_ROW_HEIGHT + extra;
             } else {
+                graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
+                graphics.text(font, name, left + 26, y + 1, 0xFFFFFFFF);
                 graphics.text(font, Component.translatable("screen.villagemod.village_view.queued"), left + 26, y + 12, 0xFFAAAAAA);
+                y += SITE_ROW_HEIGHT;
             }
         }
         // Mais obras do que cabe no painel: avisa quantas ficaram de fora.
         if (list.size() > rows) {
             graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_more", list.size() - rows),
-                    left + 7, rowTop + rows * SITE_ROW_HEIGHT, 0xFFAAAAAA);
+                    left + 7, y, 0xFFAAAAAA);
         }
+    }
+
+    // Chave de tradução do que o construtor está fazendo.
+    private static String phaseKey(String status, VillageSitesPayload.SiteInfo site) {
+        return switch (status) {
+            case "fetching" -> "screen.villagemod.village_view.phase_fetching";
+            case "waiting" -> "screen.villagemod.village_view.phase_waiting";
+            case "building" -> "screen.villagemod.village_view.phase_building";
+            case "clearing" -> "screen.villagemod.village_view.phase_clearing";
+            // Status ainda desconhecido (o construtor não trabalhou desde que o mundo abriu):
+            // deduz pela fase da obra.
+            default -> site.clearing()
+                    ? "screen.villagemod.village_view.phase_clearing"
+                    : "screen.villagemod.village_view.phase_building";
+        };
+    }
+
+    // "Faltam: 20x Tábuas de Carvalho" e, se faltar mais de um tipo de item, "(+N)".
+    private static Component missingText(Map<String, Integer> missing) {
+        Map.Entry<String, Integer> first = missing.entrySet().iterator().next();
+        Identifier id = Identifier.tryParse(first.getKey());
+        Component itemName = id != null && BuiltInRegistries.ITEM.containsKey(id)
+                ? new ItemStack(BuiltInRegistries.ITEM.getValue(id)).getHoverName()
+                : Component.literal(first.getKey());
+        Component text = Component.translatable("screen.villagemod.village_view.missing", first.getValue(), itemName);
+        return missing.size() > 1
+                ? Component.translatable("screen.villagemod.village_view.missing_more", text, missing.size() - 1)
+                : text;
     }
 
     // A janela de inventário: uma grade de slots no canto superior esquerdo, como a de um baú.

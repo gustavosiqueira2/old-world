@@ -14,6 +14,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -22,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -165,6 +167,28 @@ public final class ConstructionPlans {
 
         villages.setProgress(site, progress);
         return action;
+    }
+
+    // A "LISTA DE COMPRAS" do construtor: os itens dos próximos blocos que ainda faltam colocar,
+    // na ordem da obra, até somar "limit" itens. Ex.: {pedregulho: 49, tábua: 15}.
+    public static Map<Item, Integer> upcomingNeeds(ServerLevel level, ConstructionSite site, Plan plan, int limit) {
+        BlockCoord o = site.origin();
+        BlockPos origin = new BlockPos(o.x(), o.y(), o.z());
+        Map<Item, Integer> needs = new LinkedHashMap<>();
+        int total = 0;
+        int start = Math.max(0, site.progress() - plan.clearOrder().size());
+        for (int i = start; i < plan.buildOrder().size() && total < limit; i++) {
+            Step step = plan.buildOrder().get(i);
+            if (level.getBlockState(origin.offset(step.relative())).equals(step.state())) {
+                continue; // já está pronto
+            }
+            Optional<Item> item = BuildMaterials.requiredItem(step.state());
+            if (item.isPresent()) {
+                needs.merge(item.get(), 1, Integer::sum);
+                total++;
+            }
+        }
+        return needs;
     }
 
     // Planta que existe? (Usado pelo comando para avisar erros antes de criar a obra.)

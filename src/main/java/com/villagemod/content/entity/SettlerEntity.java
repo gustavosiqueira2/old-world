@@ -1,5 +1,6 @@
 package com.villagemod.content.entity;
 
+import com.mojang.serialization.Codec;
 import com.villagemod.content.item.BedAssignerItem;
 import com.villagemod.core.village.SettlerDialogue;
 import com.villagemod.core.village.SettlerKind;
@@ -7,7 +8,9 @@ import com.villagemod.core.village.Village;
 import com.villagemod.world.VillageSavedData;
 import com.villagemod.core.village.SettlerNames;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -17,6 +20,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -26,16 +30,22 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 // O Morador: o NPC do mod.
@@ -72,8 +82,55 @@ public class SettlerEntity extends PathfinderMob {
     private BlockPos villageCenter;
     private int villageRadius;
 
+    // O que o morador está CARREGANDO (o construtor leva os blocos do baú até a obra).
+    // LinkedHashMap mantém a ordem em que ele pegou as coisas.
+    public static final int CARRY_CAPACITY = 64;
+    private final Map<Item, Integer> carried = new LinkedHashMap<>();
+    // Para salvar: {"minecraft:oak_planks": 20}.
+    private static final Codec<Map<String, Integer>> CARRIED_CODEC = Codec.unboundedMap(Codec.STRING, Codec.INT);
+
     public SettlerEntity(EntityType<? extends SettlerEntity> type, Level level) {
         super(type, level);
+        // O item na mão é só para mostrar o que ele vai colocar; quem cai ao morrer são os itens
+        // carregados (veja die). Sem isto, o item da mão cairia duplicado às vezes.
+        setDropChance(EquipmentSlot.MAINHAND, 0.0f);
+        // Moradores sabem usar portas: o pathfinding pode planejar caminhos ATRAVÉS de portas
+        // (o OpenDoorGoal, em registerGoals, abre a porta quando ele chega nela).
+        // Sem isto, o construtor podia ficar preso dentro da casa que acabou de construir.
+        getNavigation().setCanOpenDoors(true);
+    }
+
+    // ---- Itens carregados ----
+
+    public int carriedCount() {
+        return carried.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    public int carriedAmount(Item item) {
+        return carried.getOrDefault(item, 0);
+    }
+
+    public Map<Item, Integer> carriedItems() {
+        return Collections.unmodifiableMap(carried);
+    }
+
+    // Guarda até "amount" itens, respeitando a capacidade. Devolve quantos guardou de verdade.
+    public int addCarried(Item item, int amount) {
+        int added = Math.min(amount, CARRY_CAPACITY - carriedCount());
+        if (added > 0) {
+            carried.merge(item, added, Integer::sum);
+        }
+        return added;
+    }
+
+    // Tira "amount" itens do que carrega (ao colocar um bloco, ou ao guardar num baú).
+    public void removeCarried(Item item, int amount) {
+        int left = carriedAmount(item) - amount;
+        if (left > 0) {
+            carried.put(item, left);
+        } else {
+            carried.remove(item);
+        }
     }
 
     @Nullable
@@ -208,6 +265,9 @@ public class SettlerEntity extends PathfinderMob {
         output.putInt("village_id", villageId);
         output.storeNullable("village_center", BlockPos.CODEC, villageCenter);
         output.putInt("village_radius", villageRadius);
+        Map<String, Integer> carriedIds = new LinkedHashMap<>();
+        carried.forEach((item, count) -> carriedIds.put(BuiltInRegistries.ITEM.getKey(item).toString(), count));
+        output.store("carried", CARRIED_CODEC, carriedIds);
     }
 
     // CARREGAR: lê de volta o que foi salvo acima, quando o mundo abre.
@@ -227,6 +287,13 @@ public class SettlerEntity extends PathfinderMob {
             villageCenter = null;
         }
         updateHome();
+        carried.clear();
+        input.read("carried", CARRIED_CODEC).orElse(Map.of()).forEach((id, count) -> {
+            Identifier identifier = Identifier.tryParse(id);
+            if (identifier != null && BuiltInRegistries.ITEM.containsKey(identifier)) {
+                carried.put(BuiltInRegistries.ITEM.getValue(identifier), count);
+            }
+        });
     }
 
     // Roda a cada tick (20 vezes por segundo), nos dois lados.
@@ -252,6 +319,11 @@ public class SettlerEntity extends PathfinderMob {
     @Override
     public void die(DamageSource damageSource) {
         super.die(damageSource);
+        // Os itens que ele carregava caem no chão (não somem do jogo).
+        if (level() instanceof ServerLevel serverLevel) {
+            carried.forEach((item, count) -> spawnAtLocation(serverLevel, new ItemStack(item, count)));
+            carried.clear();
+        }
         if (villageId != NO_VILLAGE && level() instanceof ServerLevel serverLevel) {
             // Tira ele da lista da vila e avisa os jogadores da dimensão.
             VillageSavedData.get(serverLevel.getServer()).removeResident(getUUID()).ifPresent(village -> {
@@ -267,6 +339,7 @@ public class SettlerEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));                       // nada para não se afogar
         this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));                  // corre quando apanha (acorda se estiver dormindo)
+        this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));              // abre portas no caminho (true = fecha depois)
         this.goalSelector.addGoal(2, new SleepInBedGoal(this));                  // à noite: vai para a cama e dorme
         this.goalSelector.addGoal(3, new GatherAtCenterGoal(this));              // fim da tarde: reunião no centro da vila
         this.goalSelector.addGoal(3, new BuildGoal(this));                       // de dia: o construtor trabalha nas obras

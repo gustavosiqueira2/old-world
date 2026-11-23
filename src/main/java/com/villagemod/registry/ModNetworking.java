@@ -5,13 +5,12 @@ import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.RequestVillageSitesPayload;
 import com.villagemod.network.VillageSitesPayload;
 import com.villagemod.world.ConstructionPlans;
+import com.villagemod.content.entity.SettlerEntity;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 import com.villagemod.network.RequestVillageInventoryPayload;
 import com.villagemod.network.VillageInventoryPayload;
 import com.villagemod.world.VillageChestScanner;
@@ -46,8 +45,16 @@ public final class ModNetworking {
                         sites.add(new VillageSitesPayload.SiteInfo(site.blueprintId(),
                                 site.origin().x(), site.origin().y(), site.origin().z(), site.progress(), clearSteps, buildSteps));
                     }
+                    // O construtor (se estiver carregado): nome, tipo e textura para o rosto no painel.
+                    Entity builder = village.builder() == null ? null : context.player().level().getEntity(village.builder());
+                    String name = builder == null ? "" : builder.getName().getString();
+                    String kind = builder instanceof SettlerEntity settler ? settler.getKind().id() : "";
+                    int variant = builder instanceof SettlerEntity settler ? settler.getVariant() : 0;
+                    // Situação da obra atual (a primeira da fila).
+                    String status = village.sites().isEmpty() ? "" : village.sites().get(0).status();
+                    Map<String, Integer> missing = village.sites().isEmpty() ? Map.of() : village.sites().get(0).missing();
                     ServerPlayNetworking.send(context.player(),
-                            new VillageSitesPayload(village.id(), builderName(context.player().level(), village.builder()), sites));
+                            new VillageSitesPayload(village.id(), name, kind, variant, status, missing, sites));
                 }));
 
         // O que o SERVIDOR faz quando um cliente pede o inventário de uma vila:
@@ -59,13 +66,4 @@ public final class ModNetworking {
                 }));
     }
 
-    // O nome do construtor. Só dá para saber se ele está carregado (perto de algum jogador);
-    // senão, ou se a vila não tem construtor, devolve "".
-    private static String builderName(Level level, @Nullable UUID builder) {
-        if (builder == null) {
-            return "";
-        }
-        Entity entity = level.getEntity(builder);
-        return entity == null ? "" : entity.getName().getString();
-    }
 }

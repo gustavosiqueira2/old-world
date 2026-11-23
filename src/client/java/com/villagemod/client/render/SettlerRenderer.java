@@ -63,6 +63,13 @@ public class SettlerRenderer extends HumanoidMobRenderer<SettlerEntity, SettlerR
 
     @Override
     public Identifier getTextureLocation(SettlerRenderState state) {
-        return TEXTURES.get(state.kind)[state.variant];
+        return textureFor(state.kind, state.variant);
+    }
+
+    // A textura de um tipo + variante de morador. Também usada pelo painel de construções,
+    // que recorta o ROSTO (o quadrado 8x8 em u=8, v=8 da textura 64x64) para mostrar o construtor.
+    public static Identifier textureFor(SettlerKind kind, int variant) {
+        Identifier[] variants = TEXTURES.get(kind);
+        return variants[Math.floorMod(variant, variants.length)];
     }
 }

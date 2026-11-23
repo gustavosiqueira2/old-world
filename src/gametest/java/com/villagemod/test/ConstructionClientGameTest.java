@@ -2,26 +2,47 @@ package com.villagemod.test;
 
 import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.content.entity.SettlerEntity;
-import com.villagemod.network.OpenVillageViewPayload;
+import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
+import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.registry.ModEntities;
+import com.villagemod.world.VillageChests;
 import com.villagemod.world.VillageSavedData;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-// TESTE AUTOMÁTICO (H4.2): o construtor da vila levanta a Casa Pequena bloco a bloco?
+import java.util.Map;
+
+// TESTE AUTOMÁTICO (H4.2 + logística): o construtor pega o material no baú da vila, constrói,
+// para quando falta material (e o painel mostra o que falta) e termina quando o material chega.
 // Roda junto com os outros: .\gradlew runClientGameTest
 public class ConstructionClientGameTest implements FabricClientGameTest {
 
-    // Onde fica a casa (o canto) em relação ao marco da vila de teste, que fica em (0, y, 0).
+    // Onde fica a casa (o canto) e o baú, em relação ao marco da vila de teste, que fica em (0, y, 0).
     private static final int HOUSE_X = 6;
     private static final int HOUSE_Z = 6;
+    private static final BlockPos CHEST_OFFSET = new BlockPos(-3, 0, 0);
+
+    // Tudo o que a Casa Pequena gasta, MENOS as 49 lajes do telhado (que chegam depois).
+    // 171 blocos, mas a porta tem 2 blocos e gasta 1 item: 170 itens no total.
+    private static final Map<Item, Integer> MATERIALS_WITHOUT_ROOF = Map.of(
+            Items.COBBLESTONE, 49,
+            Items.OAK_PLANKS, 55,
+            Items.OAK_LOG, 12,
+            Items.GLASS, 3,
+            Items.OAK_DOOR, 1,
+            Items.TORCH, 1);
+    private static final int ROOF_SLABS = 49;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -29,8 +50,9 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             world.getConnection().waitForChunksRender();
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
+            BlockPos chestPos = CHEST_OFFSET.offset(0, y, 0);
 
-            // Funda uma vila por código (sem o Marco, para o teste ser previsível) com UM morador.
+            // Vila de teste com UM morador e UM baú com o material (sem as lajes do telhado).
             int villageId = world.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
                 VillageSavedData villages = VillageSavedData.get(server);
@@ -38,20 +60,33 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
                         new BlockPos(2, y, -3), EntitySpawnReason.MOB_SUMMONED, false, false);
                 villages.addResident(village, settler.getUUID());
+
+                level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
+                villages.addChest(village, new BlockCoord(chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+                Container chest = (Container) level.getBlockEntity(chestPos);
+                MATERIALS_WITHOUT_ROOF.forEach((item, count) -> VillageChests.put(chest, item, count));
                 return village.id();
             });
 
-            // De dia (o construtor só trabalha de dia) e com a obra criada.
             world.getServer().runCommand("time set 1000");
             world.getServer().runCommand("village construct villagemod:small_house " + HOUSE_X + " " + y + " " + HOUSE_Z);
             world.getServer().runCommand("tp @a " + (HOUSE_X + 3) + " " + (y + 6) + " " + (HOUSE_Z - 9) + " 0 30");
             world.getConnection().waitForChunksRender();
 
-            // Deixa trabalhar um pouco e tira um print da obra pela metade.
-            context.waitTicks(200);
-            context.takeScreenshot("construction_in_progress");
+            // Acelera e espera o construtor ficar SEM material (chegou no telhado).
+            world.getServer().runCommand("tick sprint 4000");
+            world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
+                    .map(v -> !v.sites().isEmpty() && "waiting".equals(v.sites().get(0).status())).orElse(false), 3000);
+            world.getServer().runCommand("tick sprint stop");
+            world.getServer().runOnServer(server -> {
+                var site = VillageSavedData.get(server).findById(villageId).orElseThrow().sites().get(0);
+                System.out.println("[villagemod-test] waiting for materials, missing: " + site.missing());
+                if (!Integer.valueOf(ROOF_SLABS).equals(site.missing().get("minecraft:oak_slab"))) {
+                    throw new AssertionError("Expected 49 oak slabs missing, got " + site.missing());
+                }
+            });
 
-            // Abre a visão isométrica da vila com os dois painéis (inventário e construções).
+            // Print do painel de construções mostrando o rosto do construtor e o que falta.
             OpenVillageViewPayload view = new OpenVillageViewPayload(villageId, "Teste", 0, y, 0, 32);
             context.setScreen(() -> new IsometricViewScreen(view));
             context.waitTicks(5);
@@ -60,17 +95,20 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 screen.toggleInventory();
                 screen.toggleSites();
             });
-            context.waitTicks(60); // tempo para as respostas do servidor chegarem e a barra andar
-            context.takeScreenshot("village_view_panels");
-            context.setScreen(() -> null); // fecha a visão (a câmera volta para o jogador)
+            context.waitTicks(40);
+            context.takeScreenshot("panel_missing_materials");
+            context.setScreen(() -> null);
             context.waitTicks(5);
 
-            // Acelera o tempo do servidor e espera a obra sumir da lista (= terminou).
+            // O material do telhado chega: o construtor busca e termina a casa.
+            world.getServer().runOnServer(server -> VillageChests.put(
+                    (Container) server.overworld().getBlockEntity(chestPos), Items.OAK_SLAB, ROOF_SLABS));
             world.getServer().runCommand("tick sprint 4000");
             world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
                     .map(v -> v.sites().isEmpty()).orElse(false), 3000);
+            world.getServer().runCommand("tick sprint stop");
 
-            // Confere os blocos da casa, como no teste da H4.1.
+            // Confere: a casa está completa E o baú ficou vazio (gastou exatamente o que a casa pede).
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
                 int nonAir = 0;
@@ -79,9 +117,19 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                         nonAir++;
                     }
                 }
-                System.out.println("[villagemod-test] construction finished, non-air blocks: " + nonAir);
-                if (!level.getBlockState(new BlockPos(HOUSE_X, y, HOUSE_Z)).is(Blocks.COBBLESTONE) || nonAir != 171) {
+                Container chest = (Container) level.getBlockEntity(chestPos);
+                int leftInChest = 0;
+                for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                    ItemStack stack = chest.getItem(slot);
+                    leftInChest += stack.getCount();
+                }
+                System.out.println("[villagemod-test] construction finished, non-air blocks: " + nonAir
+                        + ", items left in chest: " + leftInChest);
+                if (nonAir != 171) {
                     throw new AssertionError("House was not built correctly: non-air blocks = " + nonAir);
+                }
+                if (leftInChest != 0) {
+                    throw new AssertionError("Builder should have used every item, but " + leftInChest + " are left");
                 }
             });
             world.getConnection().waitForChunksRender();
