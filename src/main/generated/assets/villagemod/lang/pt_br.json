@@ -65,10 +65,18 @@
   "resource.villagemod.food": "Comida",
   "resource.villagemod.stone": "Pedra",
   "resource.villagemod.wood": "Madeira",
+  "screen.villagemod.village_view.builder": "%s - %s",
   "screen.villagemod.village_view.hint": "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom",
   "screen.villagemod.village_view.inventory": "Inventário da vila",
   "screen.villagemod.village_view.inventory_empty": "Os baús da vila estão vazios.",
   "screen.villagemod.village_view.inventory_more": "+%s tipos de item",
   "screen.villagemod.village_view.item_tooltip": "%s (%s)",
-  "screen.villagemod.village_view.loading": "Carregando..."
+  "screen.villagemod.village_view.loading": "Carregando...",
+  "screen.villagemod.village_view.no_builder": "Sem construtor por perto - %s",
+  "screen.villagemod.village_view.phase_building": "construindo",
+  "screen.villagemod.village_view.phase_clearing": "limpando o terreno",
+  "screen.villagemod.village_view.queued": "Na fila",
+  "screen.villagemod.village_view.sites": "Construções",
+  "screen.villagemod.village_view.sites_empty": "Nenhuma construção.",
+  "screen.villagemod.village_view.sites_more": "+%s na fila"
 }

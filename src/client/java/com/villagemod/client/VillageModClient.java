@@ -5,6 +5,7 @@ import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.VillageInventoryPayload;
+import com.villagemod.network.VillageSitesPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
@@ -35,6 +36,13 @@ public class VillageModClient implements ClientModInitializer {
             // (No Minecraft 26, a tela aberta fica no Gui: client.gui.screen().)
             if (context.client().gui.screen() instanceof IsometricViewScreen view && view.villageId() == payload.villageId()) {
                 view.showInventory(payload.items());
+            }
+        });
+
+        // Resposta com as obras da vila: entrega para o painel de construções da visão isométrica.
+        ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE, (payload, context) -> {
+            if (context.client().gui.screen() instanceof IsometricViewScreen view && view.villageId() == payload.villageId()) {
+                view.showSites(payload);
             }
         });
     }

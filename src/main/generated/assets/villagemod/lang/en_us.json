@@ -65,10 +65,18 @@
   "resource.villagemod.food": "Food",
   "resource.villagemod.stone": "Stone",
   "resource.villagemod.wood": "Wood",
+  "screen.villagemod.village_view.builder": "%s - %s",
   "screen.villagemod.village_view.hint": "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom",
   "screen.villagemod.village_view.inventory": "Village inventory",
   "screen.villagemod.village_view.inventory_empty": "The village chests are empty.",
   "screen.villagemod.village_view.inventory_more": "+%s more kinds of items",
   "screen.villagemod.village_view.item_tooltip": "%s (%s)",
-  "screen.villagemod.village_view.loading": "Loading..."
+  "screen.villagemod.village_view.loading": "Loading...",
+  "screen.villagemod.village_view.no_builder": "No builder nearby - %s",
+  "screen.villagemod.village_view.phase_building": "building",
+  "screen.villagemod.village_view.phase_clearing": "clearing the ground",
+  "screen.villagemod.village_view.queued": "In the queue",
+  "screen.villagemod.village_view.sites": "Constructions",
+  "screen.villagemod.village_view.sites_empty": "No constructions.",
+  "screen.villagemod.village_view.sites_more": "+%s more in the queue"
 }

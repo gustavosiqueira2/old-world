@@ -74,6 +74,14 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.inventory_empty", "The village chests are empty.");
             translations.add("screen.villagemod.village_view.inventory_more", "+%s more kinds of items");
             translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
+            translations.add("screen.villagemod.village_view.sites", "Constructions");
+            translations.add("screen.villagemod.village_view.sites_empty", "No constructions.");
+            translations.add("screen.villagemod.village_view.sites_more", "+%s more in the queue");
+            translations.add("screen.villagemod.village_view.queued", "In the queue");
+            translations.add("screen.villagemod.village_view.builder", "%s - %s");
+            translations.add("screen.villagemod.village_view.phase_clearing", "clearing the ground");
+            translations.add("screen.villagemod.village_view.phase_building", "building");
+            translations.add("screen.villagemod.village_view.no_builder", "No builder nearby - %s");
             // Estoque da vila (H3.3)
             translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
             translations.add("message.villagemod.chest_marked", "This chest now belongs to %s. Its contents count as the village stock.");
@@ -161,6 +169,14 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.inventory_empty", "Os baús da vila estão vazios.");
             translations.add("screen.villagemod.village_view.inventory_more", "+%s tipos de item");
             translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
+            translations.add("screen.villagemod.village_view.sites", "Construções");
+            translations.add("screen.villagemod.village_view.sites_empty", "Nenhuma construção.");
+            translations.add("screen.villagemod.village_view.sites_more", "+%s na fila");
+            translations.add("screen.villagemod.village_view.queued", "Na fila");
+            translations.add("screen.villagemod.village_view.builder", "%s - %s");
+            translations.add("screen.villagemod.village_view.phase_clearing", "limpando o terreno");
+            translations.add("screen.villagemod.village_view.phase_building", "construindo");
+            translations.add("screen.villagemod.village_view.no_builder", "Sem construtor por perto - %s");
             translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
             translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");
             translations.add("message.villagemod.chest_unmarked", "Este baú não é mais de %s.");

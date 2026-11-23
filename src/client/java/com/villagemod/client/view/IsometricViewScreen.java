@@ -3,6 +3,8 @@ package com.villagemod.client.view;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.RequestVillageInventoryPayload;
+import com.villagemod.network.RequestVillageSitesPayload;
+import com.villagemod.network.VillageSitesPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -73,6 +75,20 @@ public class IsometricViewScreen extends Screen {
     @Nullable
     private Button inventoryButton;
 
+    // Painel de construções (abre pelo botão de tijolos), no canto superior direito.
+    // sites = null enquanto espera a primeira resposta do servidor.
+    private static final ItemStack CONSTRUCTION_ICON = new ItemStack(Items.BRICKS);
+    private static final int SITES_PANEL_WIDTH = 190;
+    private static final int SITE_ROW_HEIGHT = 26;
+    private static final int MAX_SITE_ROWS = 6;
+    private static final int SITES_REFRESH_TICKS = 20; // pede dados novos a cada 1 segundo
+    private boolean sitesOpen;
+    @Nullable
+    private VillageSitesPayload sites;
+    @Nullable
+    private Button sitesButton;
+    private int sitesRefreshTimer;
+
     // O que precisamos guardar para devolver tudo como estava ao sair.
     @Nullable
     private Marker camera;
@@ -103,9 +119,36 @@ public class IsometricViewScreen extends Screen {
         this.inventory = items;
     }
 
+    // Chamado quando a resposta com as obras chega (VillageModClient).
+    public void showSites(VillageSitesPayload payload) {
+        this.sites = payload;
+    }
+
+    // Abre ou fecha o painel de construções. Ao abrir, pede as obras ao servidor na hora.
+    // Público para os testes automáticos conseguirem abrir o painel (é o que o botão faz).
+    public void toggleSites() {
+        sitesOpen = !sitesOpen;
+        if (sitesOpen) {
+            sites = null;
+            sitesRefreshTimer = 0; // pede já no próximo tick
+        }
+    }
+
+    // Roda 20 vezes por segundo enquanto a tela está aberta. Com o painel de construções aberto,
+    // pede dados novos a cada segundo, para a barra de progresso andar enquanto o construtor trabalha.
+    @Override
+    public void tick() {
+        super.tick();
+        if (sitesOpen && --sitesRefreshTimer <= 0) {
+            ClientPlayNetworking.send(new RequestVillageSitesPayload(village.villageId()));
+            sitesRefreshTimer = SITES_REFRESH_TICKS;
+        }
+    }
+
     // Abre ou fecha a janela de inventário. Ao abrir, pede os itens ao servidor
     // (cliente -> servidor), que lê os baús e responde.
-    private void toggleInventory() {
+    // Público para os testes automáticos conseguirem abrir o painel (é o que o botão faz).
+    public void toggleInventory() {
         inventoryOpen = !inventoryOpen;
         if (inventoryOpen) {
             inventory = null; // "carregando..." até a resposta chegar
@@ -144,6 +187,11 @@ public class IsometricViewScreen extends Screen {
         inventoryButton = addRenderableWidget(Button.builder(Component.empty(), button -> toggleInventory())
                 .bounds(8, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
                 .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.inventory")))
+                .build());
+        // Botão das construções, logo à direita do botão do inventário.
+        sitesButton = addRenderableWidget(Button.builder(Component.empty(), button -> toggleSites())
+                .bounds(8 + BUTTON_SIZE + 4, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
+                .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.sites")))
                 .build());
     }
 
@@ -210,8 +258,10 @@ public class IsometricViewScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         // ESC com o inventário aberto: fecha só o inventário (a visão continua).
-        if (event.key() == InputConstants.KEY_ESCAPE && inventoryOpen) {
+        // ESC com algum painel aberto: fecha os painéis (a visão continua). Sem painel: sai da visão.
+        if (event.key() == InputConstants.KEY_ESCAPE && (inventoryOpen || sitesOpen)) {
             inventoryOpen = false;
+            sitesOpen = false;
             return true;
         }
         if (event.key() == InputConstants.KEY_LEFT) {
@@ -247,23 +297,97 @@ public class IsometricViewScreen extends Screen {
         // A borda branca do botão é o destaque de "foco" (botão selecionado). Usamos ela como sinal
         // de "inventário aberto": antes de desenhar, o foco do botão segue o estado da janela.
         // (Sem isto, depois de um clique o botão ficava em foco para sempre, mesmo com a janela fechada.)
-        if (inventoryButton != null) {
-            if (inventoryOpen) {
-                setFocused(inventoryButton);
-            } else if (getFocused() == inventoryButton) {
-                setFocused(null);
-            }
+        // Depois de um clique, o jogo deixa o botão "em foco" (com borda branca) para sempre.
+        // Tiramos esse foco e desenhamos NOSSA borda branca só nos botões com painel aberto
+        // (o foco não serviria: só um botão pode ter foco, e os dois painéis podem estar abertos juntos).
+        if (getFocused() == inventoryButton || getFocused() == sitesButton) {
+            setFocused(null);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
-        graphics.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
+        // Nome da vila embaixo, acima das dicas (em cima ele ficava escondido atrás dos painéis).
+        graphics.centeredText(font, title, width / 2, height - 32, 0xFFFFFFFF);
         graphics.centeredText(font, Component.translatable("screen.villagemod.village_view.hint"), width / 2, height - 20, 0xFFCCCCCC);
 
         // Ícone de baú por cima do botão (um item desenhado ocupa 16x16; o botão tem 20x20).
         if (inventoryButton != null) {
             graphics.item(CHEST_ICON, inventoryButton.getX() + 2, inventoryButton.getY() + 2);
+            if (inventoryOpen) {
+                graphics.outline(inventoryButton.getX(), inventoryButton.getY(), BUTTON_SIZE, BUTTON_SIZE, 0xFFFFFFFF);
+            }
+        }
+        if (sitesButton != null) {
+            graphics.item(CONSTRUCTION_ICON, sitesButton.getX() + 2, sitesButton.getY() + 2);
+            if (sitesOpen) {
+                graphics.outline(sitesButton.getX(), sitesButton.getY(), BUTTON_SIZE, BUTTON_SIZE, 0xFFFFFFFF);
+            }
         }
         if (inventoryOpen) {
             extractInventoryPanel(graphics, mouseX, mouseY);
+        }
+        if (sitesOpen) {
+            extractSitesPanel(graphics);
+        }
+    }
+
+    // O painel de construções, no canto superior direito: uma linha por obra.
+    //   obra em andamento: nome, construtor, barra de progresso e porcentagem
+    //   obras na fila: nome e "na fila"
+    private void extractSitesPanel(GuiGraphicsExtractor graphics) {
+        List<VillageSitesPayload.SiteInfo> list = sites == null ? List.of() : sites.sites();
+        int rows = Math.max(1, Math.min(list.size(), MAX_SITE_ROWS));
+        int panelHeight = rows * SITE_ROW_HEIGHT + 22;
+        int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
+        int top = PANEL_MARGIN;                               // presa em cima
+
+        graphics.nextStratum();
+        graphics.fill(left, top, left + SITES_PANEL_WIDTH, top + panelHeight, 0xE0202020);
+        graphics.outline(left, top, SITES_PANEL_WIDTH, panelHeight, 0xFF8B8B8B);
+        graphics.text(font, Component.translatable("screen.villagemod.village_view.sites"), left + 7, top + 6, 0xFFFFFFFF);
+
+        int rowTop = top + 18;
+        if (sites == null) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), left + 7, rowTop + 4, 0xFFAAAAAA);
+            return;
+        }
+        if (list.isEmpty()) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_empty"), left + 7, rowTop + 4, 0xFFAAAAAA);
+            return;
+        }
+
+        for (int i = 0; i < rows; i++) {
+            VillageSitesPayload.SiteInfo site = list.get(i);
+            int y = rowTop + i * SITE_ROW_HEIGHT;
+            // Ícone de tijolos e o nome da planta ("Casa Pequena").
+            graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
+            graphics.text(font, Component.translatable("blueprint." + site.blueprintId().replace(':', '.')), left + 26, y + 1, 0xFFFFFFFF);
+
+            if (i == 0) {
+                // A primeira obra é a que o construtor está fazendo: barra de progresso.
+                int barLeft = left + 26;
+                int barWidth = SITES_PANEL_WIDTH - 26 - 36;
+                int barTop = y + 12;
+                int filled = barWidth * site.percent() / 100;
+                // Cor da barra: laranja limpando o terreno, verde construindo.
+                int barColor = site.clearing() ? 0xFFD9902B : 0xFF5FBF4A;
+                graphics.fill(barLeft, barTop, barLeft + barWidth, barTop + 5, 0xFF3A3A3A);       // fundo da barra
+                graphics.fill(barLeft, barTop, barLeft + filled, barTop + 5, barColor);           // parte pronta
+                graphics.text(font, site.percent() + "%", barLeft + barWidth + 4, barTop - 2, 0xFFFFFFFF);
+                // Fase da obra e quem está construindo (ou "esperando" se não há construtor carregado).
+                Component phase = Component.translatable(site.clearing()
+                        ? "screen.villagemod.village_view.phase_clearing"
+                        : "screen.villagemod.village_view.phase_building");
+                Component builder = sites.builderName().isEmpty()
+                        ? Component.translatable("screen.villagemod.village_view.no_builder", phase)
+                        : Component.translatable("screen.villagemod.village_view.builder", sites.builderName(), phase);
+                graphics.text(font, builder, barLeft, barTop + 7, 0xFFAAAAAA);
+            } else {
+                graphics.text(font, Component.translatable("screen.villagemod.village_view.queued"), left + 26, y + 12, 0xFFAAAAAA);
+            }
+        }
+        // Mais obras do que cabe no painel: avisa quantas ficaram de fora.
+        if (list.size() > rows) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_more", list.size() - rows),
+                    left + 7, rowTop + rows * SITE_ROW_HEIGHT, 0xFFAAAAAA);
         }
     }
 

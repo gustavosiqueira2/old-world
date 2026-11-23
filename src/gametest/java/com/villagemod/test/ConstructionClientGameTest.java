@@ -1,6 +1,8 @@
 package com.villagemod.test;
 
+import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.core.village.Village;
 import com.villagemod.registry.ModEntities;
 import com.villagemod.world.VillageSavedData;
@@ -48,6 +50,20 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             // Deixa trabalhar um pouco e tira um print da obra pela metade.
             context.waitTicks(200);
             context.takeScreenshot("construction_in_progress");
+
+            // Abre a visão isométrica da vila com os dois painéis (inventário e construções).
+            OpenVillageViewPayload view = new OpenVillageViewPayload(villageId, "Teste", 0, y, 0, 32);
+            context.setScreen(() -> new IsometricViewScreen(view));
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                IsometricViewScreen screen = (IsometricViewScreen) client.gui.screen();
+                screen.toggleInventory();
+                screen.toggleSites();
+            });
+            context.waitTicks(60); // tempo para as respostas do servidor chegarem e a barra andar
+            context.takeScreenshot("village_view_panels");
+            context.setScreen(() -> null); // fecha a visão (a câmera volta para o jogador)
+            context.waitTicks(5);
 
             // Acelera o tempo do servidor e espera a obra sumir da lista (= terminou).
             world.getServer().runCommand("tick sprint 4000");
