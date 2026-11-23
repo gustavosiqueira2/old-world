@@ -2,6 +2,9 @@
   "block.villagemod.ruby_block": "Ruby Block",
   "block.villagemod.ruby_bricks": "Ruby Bricks",
   "block.villagemod.village_marker": "Village Marker",
+  "command.villagemod.village.list.empty": "There are no villages in this world.",
+  "command.villagemod.village.list.entry": "#%s %s - %s at %s, %s, %s (radius %s)",
+  "command.villagemod.village.list.header": "Villages (%s):",
   "dialogue.villagemod.life.1": "Have you eaten today? Nobody leaves here hungry.",
   "dialogue.villagemod.life.2": "My grandmother used to tell stories under this same sky.",
   "dialogue.villagemod.life.3": "It's quiet today. I like quiet.",
@@ -33,5 +36,5 @@
   "message.villagemod.village_abandoned": "The village of %s has been abandoned",
   "message.villagemod.village_founded": "The village of %s has been founded!",
   "message.villagemod.village_info": "Village of %s, at %s",
-  "message.villagemod.village_unknown": "This marker no longer remembers its village (village data is not saved yet)"
+  "message.villagemod.village_unknown": "This marker has no village registered. Break it and place it again to found one."
 }

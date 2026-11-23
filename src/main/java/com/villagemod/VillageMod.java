@@ -1,6 +1,7 @@
 package com.villagemod;
 
 import com.villagemod.registry.ModBlocks;
+import com.villagemod.registry.ModCommands;
 import com.villagemod.registry.ModCreativeTabs;
 import com.villagemod.registry.ModDataComponents;
 import com.villagemod.registry.ModEntities;
@@ -23,5 +24,6 @@ public class VillageMod implements ModInitializer {
         ModEntities.initialize();
         ModItems.initialize();
         ModCreativeTabs.initialize();
+        ModCommands.initialize();
     }
 }

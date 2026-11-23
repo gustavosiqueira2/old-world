@@ -2,6 +2,9 @@
   "block.villagemod.ruby_block": "Bloco de Rubi",
   "block.villagemod.ruby_bricks": "Tijolos de Rubi",
   "block.villagemod.village_marker": "Marco da Vila",
+  "command.villagemod.village.list.empty": "Não há vilas neste mundo.",
+  "command.villagemod.village.list.entry": "#%s %s - %s em %s, %s, %s (raio %s)",
+  "command.villagemod.village.list.header": "Vilas (%s):",
   "dialogue.villagemod.life.1": "Já comeu hoje? Aqui ninguém sai com fome.",
   "dialogue.villagemod.life.2": "Minha avó contava histórias debaixo deste mesmo céu.",
   "dialogue.villagemod.life.3": "Hoje está calmo. Eu gosto de calma.",
@@ -33,5 +36,5 @@
   "message.villagemod.village_abandoned": "A vila de %s foi abandonada",
   "message.villagemod.village_founded": "A vila de %s foi fundada!",
   "message.villagemod.village_info": "Vila de %s, em %s",
-  "message.villagemod.village_unknown": "Este marco não lembra mais da vila (os dados da vila ainda não são salvos)"
+  "message.villagemod.village_unknown": "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma."
 }

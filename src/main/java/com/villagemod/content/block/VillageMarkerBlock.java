@@ -1,8 +1,9 @@
 package com.villagemod.content.block;
 
+import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageNames;
+import com.villagemod.world.VillageSavedData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
@@ -15,19 +16,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 // O Marco da Vila: colocar este bloco funda uma vila.
-// É a primeira classe de bloco própria do mod. Ela "estende" Block, ou seja, herda tudo de um
-// bloco normal e só muda o que queremos: o que acontece ao colocar, clicar e quebrar.
+// É uma classe de bloco própria: ela "estende" Block, ou seja, herda tudo de um bloco
+// normal e só muda o que queremos: o que acontece ao colocar, clicar e quebrar.
+// As vilas ficam salvas no mundo pelo VillageSavedData (H3.1).
 public class VillageMarkerBlock extends Block {
-
-    // Nome de cada vila, guardado pela posição do marco (dimensão + coordenadas).
-    // ATENÇÃO: isto fica só na memória e é apagado ao sair do mundo. É de propósito por enquanto:
-    // salvar de verdade no mundo é a H3.1 (SavedData).
-    private static final Map<GlobalPos, String> VILLAGE_NAMES = new HashMap<>();
 
     public VillageMarkerBlock(Properties properties) {
         super(properties);
@@ -40,13 +36,12 @@ public class VillageMarkerBlock extends Block {
 
         // Este método roda nos DOIS lados: no cliente (sua tela) e no servidor (que manda no mundo).
         // Os dados da vila são do servidor, então no cliente não fazemos nada.
-        // Se não tivesse esse "if", cada vila sortearia dois nomes diferentes.
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
 
         String name = VillageNames.randomName(ThreadLocalRandom.current());
-        VILLAGE_NAMES.put(GlobalPos.of(level.dimension(), pos), name);
+        villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
 
         // Avisa todos os jogadores desta dimensão.
         broadcast(serverLevel, Component.translatable("message.villagemod.village_founded", name));
@@ -55,14 +50,17 @@ public class VillageMarkerBlock extends Block {
     // Chamado quando alguém clica com o botão direito no bloco (sem item especial na mão).
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide()) {
-            String name = VILLAGE_NAMES.get(GlobalPos.of(level.dimension(), pos));
-            if (name == null) {
-                // Acontece depois de fechar e abrir o jogo, porque o nome não é salvo ainda.
+        if (level instanceof ServerLevel serverLevel) {
+            Optional<Village> village = villages(serverLevel)
+                    .findByMarker(dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
+            if (village.isEmpty()) {
+                // Pode acontecer com marcos colocados antes da H3.1 (quando as vilas não eram salvas),
+                // ou colocados com comando (/setblock não chama o setPlacedBy).
                 player.sendSystemMessage(Component.translatable("message.villagemod.village_unknown"));
             } else {
                 String coordinates = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
-                player.sendSystemMessage(Component.translatable("message.villagemod.village_info", name, coordinates));
+                player.sendSystemMessage(Component.translatable("message.villagemod.village_info",
+                        village.get().name(), coordinates));
             }
         }
         // SUCCESS: o clique foi "usado" (o braço balança e o jogo não tenta colocar um bloco ali).
@@ -75,17 +73,18 @@ public class VillageMarkerBlock extends Block {
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
 
-        String name = VILLAGE_NAMES.remove(GlobalPos.of(level.dimension(), pos));
-        if (name != null) {
-            broadcast(level, Component.translatable("message.villagemod.village_abandoned", name));
-        }
+        villages(level).abandonByMarker(dimensionId(level), pos.getX(), pos.getY(), pos.getZ())
+                .ifPresent(village -> broadcast(level,
+                        Component.translatable("message.villagemod.village_abandoned", village.name())));
     }
 
-    // Esquece todas as vilas. Chamado quando o mundo fecha (ver ModBlocks.initialize).
-    // Sem isso, a memória continuaria valendo ao abrir OUTRO mundo, porque um campo
-    // static dura enquanto o programa (o jogo) estiver aberto, não só enquanto o mundo estiver aberto.
-    public static void forgetAllVillages() {
-        VILLAGE_NAMES.clear();
+    private static VillageSavedData villages(ServerLevel level) {
+        return VillageSavedData.get(level.getServer());
+    }
+
+    // A dimensão como texto ("minecraft:overworld"), que é como o core guarda.
+    private static String dimensionId(ServerLevel level) {
+        return level.dimension().identifier().toString();
     }
 
     // Manda uma mensagem no chat para todos os jogadores de uma dimensão.

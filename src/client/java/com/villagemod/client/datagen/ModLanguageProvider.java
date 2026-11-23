@@ -61,7 +61,10 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.village_founded", "The village of %s has been founded!");
             translations.add("message.villagemod.village_info", "Village of %s, at %s");
             translations.add("message.villagemod.village_abandoned", "The village of %s has been abandoned");
-            translations.add("message.villagemod.village_unknown", "This marker no longer remembers its village (village data is not saved yet)");
+            translations.add("message.villagemod.village_unknown", "This marker has no village registered. Break it and place it again to found one.");
+            translations.add("command.villagemod.village.list.empty", "There are no villages in this world.");
+            translations.add("command.villagemod.village.list.header", "Villages (%s):");
+            translations.add("command.villagemod.village.list.entry", "#%s %s - %s at %s, %s, %s (radius %s)");
         }
     }
 
@@ -108,7 +111,10 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.village_founded", "A vila de %s foi fundada!");
             translations.add("message.villagemod.village_info", "Vila de %s, em %s");
             translations.add("message.villagemod.village_abandoned", "A vila de %s foi abandonada");
-            translations.add("message.villagemod.village_unknown", "Este marco não lembra mais da vila (os dados da vila ainda não são salvos)");
+            translations.add("message.villagemod.village_unknown", "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma.");
+            translations.add("command.villagemod.village.list.empty", "Não há vilas neste mundo.");
+            translations.add("command.villagemod.village.list.header", "Vilas (%s):");
+            translations.add("command.villagemod.village.list.entry", "#%s %s - %s em %s, %s, %s (raio %s)");
         }
     }
 }

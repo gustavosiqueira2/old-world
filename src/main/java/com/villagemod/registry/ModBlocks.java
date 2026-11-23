@@ -1,7 +1,6 @@
 package com.villagemod.registry;
 
 import com.villagemod.content.block.VillageMarkerBlock;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -40,8 +39,5 @@ public final class ModBlocks {
     // Chamado pelo VillageMod. Ele não precisa fazer nada: só de chamar este método,
     // o Java carrega a classe e roda os campos static acima, que registram os blocos.
     public static void initialize() {
-        // Evento do Fabric: quando o servidor do mundo desliga (no single player, ao sair do mundo),
-        // o Marco da Vila esquece as vilas. Provisório até a H3.1 salvar as vilas de verdade.
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> VillageMarkerBlock.forgetAllVillages());
     }
 }
