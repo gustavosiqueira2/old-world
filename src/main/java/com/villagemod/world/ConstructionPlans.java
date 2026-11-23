@@ -169,6 +169,34 @@ public final class ConstructionPlans {
         return action;
     }
 
+    // O que colocar AGORA para a ação de construir "action". Normalmente é só o bloco da ação.
+    // Blocos de DUAS PARTES (porta, cama, flor alta) vão com as duas metades juntas, na mesma hora:
+    // antes, a cabeceira da cama (que não gasta item) vinha antes do pé na ordem da obra e era
+    // colocada sozinha; se faltava cama no baú, ficava meia cama. A ordem devolvida é: metade
+    // principal (de baixo / pé) primeiro, depois a outra.
+    public static Map<BlockPos, BlockState> placementGroup(ServerLevel level, ConstructionSite site, Plan plan, Action action) {
+        Map<BlockPos, BlockState> group = new LinkedHashMap<>();
+        BlockPos offset = BuildMaterials.partnerOffset(action.state());
+        if (offset != null) {
+            BlockCoord o = site.origin();
+            BlockPos partnerPos = action.pos().offset(offset);
+            BlockState partner = plan.target().get(partnerPos.subtract(new BlockPos(o.x(), o.y(), o.z())));
+            // Só junta se a planta tiver mesmo a outra metade ali e ela ainda não estiver pronta.
+            if (partner != null && partner.is(action.state().getBlock()) && !level.getBlockState(partnerPos).equals(partner)) {
+                if (BuildMaterials.isPrimaryHalf(action.state())) {
+                    group.put(action.pos(), action.state());
+                    group.put(partnerPos, partner);
+                } else {
+                    group.put(partnerPos, partner);
+                    group.put(action.pos(), action.state());
+                }
+                return group;
+            }
+        }
+        group.put(action.pos(), action.state());
+        return group;
+    }
+
     // A "LISTA DE COMPRAS" do construtor: os itens dos próximos blocos que ainda faltam colocar,
     // na ordem da obra, até somar "limit" itens. Ex.: {pedregulho: 49, tábua: 15}.
     public static Map<Item, Integer> upcomingNeeds(ServerLevel level, ConstructionSite site, Plan plan, int limit) {

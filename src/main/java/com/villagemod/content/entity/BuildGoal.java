@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -141,16 +142,22 @@ public class BuildGoal extends Goal {
         if (action.clearing()) {
             site.setStatus("clearing", Map.of());
             hold(null);
-            workAt(level, action.pos(), plan.get(), () -> perform(level, action, null));
+            workAt(level, action.pos(), plan.get(), () -> clear(level, action.pos()));
             return;
         }
 
-        Optional<Item> needed = BuildMaterials.requiredItem(action.state());
+        // O que colocar agora: o bloco, ou as DUAS metades de uma porta/cama juntas.
+        // O item é o da metade principal (1 porta, 1 cama), gasto uma vez só pelo par.
+        Map<BlockPos, BlockState> group = ConstructionPlans.placementGroup(level, site, plan.get(), action);
+        Optional<Item> needed = group.values().stream()
+                .map(BuildMaterials::requiredItem)
+                .flatMap(Optional::stream)
+                .findFirst();
         if (needed.isEmpty() || settler.carriedAmount(needed.get()) > 0) {
-            // CONSTRUIR: tem o material (ou o bloco não gasta item, como a metade de cima da porta).
+            // CONSTRUIR: tem o material (ou o bloco não gasta item).
             site.setStatus("building", Map.of());
             hold(needed.orElse(null));
-            workAt(level, action.pos(), plan.get(), () -> perform(level, action, needed.orElse(null)));
+            workAt(level, action.pos(), plan.get(), () -> place(level, group, needed.orElse(null)));
         } else {
             // BUSCAR (ou ESPERAR, se nenhum baú tem).
             fetch(level, village, plan.get(), needed.get());
@@ -274,22 +281,24 @@ public class BuildGoal extends Goal {
         }
     }
 
-    // Faz um passo da obra: quebra (limpeza) ou coloca um bloco gastando o item, com som e braço.
-    private void perform(ServerLevel level, ConstructionPlans.Action action, @Nullable Item item) {
+    // LIMPAR um bloco: quebra com partículas e som, sem soltar item (false).
+    private void clear(ServerLevel level, BlockPos pos) {
         settler.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
-        if (action.clearing()) {
-            // destroyBlock: quebra com partículas e som, sem soltar item (false).
-            level.destroyBlock(action.pos(), false, settler);
-            return;
-        }
+        level.destroyBlock(pos, false, settler);
+    }
+
+    // COLOCAR: o bloco (ou as duas metades de uma porta/cama, na mesma hora), gastando 1 item.
+    private void place(ServerLevel level, Map<BlockPos, BlockState> group, @Nullable Item item) {
+        settler.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         if (item != null) {
             settler.removeCarried(item, 1); // gasta o item que estava carregando
         }
-        // UPDATE_CLIENTS: avisa os jogadores, sem atualizar os vizinhos. Assim uma porta pela metade
-        // ou uma tocha não "caem" enquanto o resto do prédio ainda não existe.
-        level.setBlock(action.pos(), action.state(), Block.UPDATE_CLIENTS);
-        SoundType sound = action.state().getSoundType();
-        level.playSound(null, action.pos(), sound.getPlaceSound(), SoundSource.BLOCKS,
+        // UPDATE_CLIENTS: avisa os jogadores, sem atualizar os vizinhos. Assim uma tocha não "cai"
+        // enquanto a parede dela ainda não existe.
+        group.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
+        BlockPos first = group.keySet().iterator().next();
+        SoundType sound = group.get(first).getSoundType();
+        level.playSound(null, first, sound.getPlaceSound(), SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0f) / 2.0f, sound.getPitch() * 0.8f);
     }
 
