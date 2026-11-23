@@ -6,7 +6,10 @@
 	"description": "Testes automáticos do Village Mod. Só roda com a task runClientGameTest.",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-client-gametest": ["com.villagemod.test.BlueprintClientGameTest"]
+		"fabric-client-gametest": [
+			"com.villagemod.test.BlueprintClientGameTest",
+			"com.villagemod.test.ConstructionClientGameTest"
+		]
 	},
 	"depends": {
 		"villagemod": "*"

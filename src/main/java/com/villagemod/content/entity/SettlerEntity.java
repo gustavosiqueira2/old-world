@@ -269,6 +269,8 @@ public class SettlerEntity extends PathfinderMob {
         this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));                  // corre quando apanha (acorda se estiver dormindo)
         this.goalSelector.addGoal(2, new SleepInBedGoal(this));                  // à noite: vai para a cama e dorme
         this.goalSelector.addGoal(3, new GatherAtCenterGoal(this));              // fim da tarde: reunião no centro da vila
+        this.goalSelector.addGoal(3, new BuildGoal(this));                       // de dia: o construtor trabalha nas obras
+        // (Reunião e obra têm a mesma prioridade porque nunca acontecem na mesma hora.)
         // Se estiver longe de casa, volta (nunca deitado).
         this.goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1.0) {
             @Override

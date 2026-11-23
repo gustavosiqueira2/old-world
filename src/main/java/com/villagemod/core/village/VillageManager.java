@@ -29,7 +29,7 @@ public class VillageManager {
     // Cria (funda) uma vila nova com o próximo id livre.
     public Village found(String name, String dimension, int x, int y, int z) {
         Village village = new Village(nextId++, name, dimension, x, y, z, Village.DEFAULT_RADIUS,
-                List.of(), List.of());
+                List.of(), List.of(), List.of(), null);
         villages.add(village);
         return village;
     }

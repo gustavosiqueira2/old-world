@@ -1,5 +1,8 @@
 package com.villagemod.core.village;
 
+import com.villagemod.core.construction.ConstructionSite;
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -28,9 +31,14 @@ public class Village {
     private final List<UUID> residents;
     // Os baús da vila (na mesma dimensão do marco), cada um com a cópia do seu conteúdo.
     private final List<VillageChest> chests;
+    // Obras em andamento (H4.2) e o morador que é o CONSTRUTOR da vila (null = ainda não tem).
+    private final List<ConstructionSite> sites;
+    @Nullable
+    private UUID builder;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
-                   List<UUID> residents, List<VillageChest> chests) {
+                   List<UUID> residents, List<VillageChest> chests,
+                   List<ConstructionSite> sites, @Nullable UUID builder) {
         this.id = id;
         this.name = name;
         this.dimension = dimension;
@@ -40,6 +48,29 @@ public class Village {
         this.radius = radius;
         this.residents = new ArrayList<>(residents); // cópia: a vila controla a própria lista
         this.chests = new ArrayList<>(chests);
+        this.sites = new ArrayList<>(sites);
+        this.builder = builder;
+    }
+
+    public List<ConstructionSite> sites() {
+        return Collections.unmodifiableList(sites);
+    }
+
+    public void addSite(ConstructionSite site) {
+        sites.add(site);
+    }
+
+    public void removeSite(ConstructionSite site) {
+        sites.remove(site);
+    }
+
+    @Nullable
+    public UUID builder() {
+        return builder;
+    }
+
+    public void setBuilder(@Nullable UUID builder) {
+        this.builder = builder;
     }
 
     public List<VillageChest> chests() {
@@ -123,6 +154,9 @@ public class Village {
 
     // Devolve true se ele era morador (e foi removido).
     public boolean removeResident(UUID resident) {
+        if (resident.equals(builder)) {
+            builder = null; // o construtor morreu: outro morador assume as obras
+        }
         return residents.remove(resident);
     }
 

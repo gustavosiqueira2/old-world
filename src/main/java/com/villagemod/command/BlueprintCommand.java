@@ -5,6 +5,10 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.economy.ResourceType;
+import com.villagemod.core.village.BlockCoord;
+import com.villagemod.core.village.Village;
+import com.villagemod.world.ConstructionPlans;
+import com.villagemod.world.VillageSavedData;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -25,7 +29,7 @@ import java.util.Optional;
 // Comandos das plantas (H4.1):
 //   /village blueprints                  -> lista as plantas carregadas
 //   /village build <planta> [posição]    -> TESTE: coloca a planta inteira de uma vez
-// (Construir bloco a bloco, com um morador, é a H4.2.)
+//   /village construct <planta> [posição] -> cria uma OBRA: o construtor da vila faz bloco a bloco (H4.2)
 public final class BlueprintCommand {
     private BlueprintCommand() {
     }
@@ -41,6 +45,17 @@ public final class BlueprintCommand {
         dispatcher.register(Commands.literal("village")
                 .then(Commands.literal("blueprints")
                         .executes(context -> list(context.getSource())))
+                // /village construct <planta> [posição]: cria uma OBRA na vila; o construtor faz bloco a bloco.
+                .then(Commands.literal("construct")
+                        .then(Commands.argument("blueprint", IdentifierArgument.id())
+                                .suggests(BLUEPRINT_SUGGESTIONS)
+                                .executes(context -> construct(context.getSource(),
+                                        IdentifierArgument.getId(context, "blueprint"),
+                                        BlockPos.containing(context.getSource().getPosition())))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(context -> construct(context.getSource(),
+                                                IdentifierArgument.getId(context, "blueprint"),
+                                                BlockPosArgument.getLoadedBlockPos(context, "pos"))))))
                 .then(Commands.literal("build")
                         .then(Commands.argument("blueprint", IdentifierArgument.id())
                                 .suggests(BLUEPRINT_SUGGESTIONS)
@@ -96,6 +111,31 @@ public final class BlueprintCommand {
         source.sendSuccess(() -> Component.translatable("command.villagemod.build.done",
                 Component.translatable(blueprint.get().nameKey()), pos.getX(), pos.getY(), pos.getZ(),
                 size.getX(), size.getY(), size.getZ()), false);
+        return 1;
+    }
+
+    // Cria uma obra na vila que contém a posição. Quem constrói é o construtor da vila (BuildGoal).
+    private static int construct(CommandSourceStack source, Identifier blueprintId, BlockPos pos) {
+        Optional<Blueprint> blueprint = BlueprintLibrary.get(blueprintId.toString());
+        if (blueprint.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.build.unknown_blueprint", blueprintId.toString()));
+            return 0;
+        }
+        if (!ConstructionPlans.exists(source.getServer(), blueprint.get())) {
+            source.sendFailure(Component.translatable("command.villagemod.build.missing_structure", blueprint.get().structure()));
+            return 0;
+        }
+        VillageSavedData villages = VillageSavedData.get(source.getServer());
+        String dimension = source.getLevel().dimension().identifier().toString();
+        Optional<Village> village = villages.findContaining(dimension, pos.getX(), pos.getZ());
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.construct.not_in_village"));
+            return 0;
+        }
+        villages.startConstruction(village.get(), blueprint.get().id(), new BlockCoord(pos.getX(), pos.getY(), pos.getZ()));
+        source.sendSuccess(() -> Component.translatable("command.villagemod.construct.started",
+                village.get().name(), Component.translatable(blueprint.get().nameKey()),
+                pos.getX(), pos.getY(), pos.getZ()), false);
         return 1;
     }
 

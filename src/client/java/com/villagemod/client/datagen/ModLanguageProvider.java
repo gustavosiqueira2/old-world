@@ -98,6 +98,10 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.missing_structure", "Structure file not found: %s");
             translations.add("command.villagemod.build.done", "Built %s at %s, %s, %s (size %sx%sx%s).");
             translations.add("command.villagemod.build.failed", "Could not place structure %s (is it empty?).");
+            // Obras (H4.2)
+            translations.add("command.villagemod.construct.not_in_village", "That position is not inside any village.");
+            translations.add("command.villagemod.construct.started", "%s started building a %s at %s, %s, %s.");
+            translations.add("message.villagemod.construction_finished", "The %s of %s is finished! Built by %s.");
         }
     }
 
@@ -179,6 +183,9 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.missing_structure", "Arquivo de estrutura não encontrado: %s");
             translations.add("command.villagemod.build.done", "%s construída em %s, %s, %s (tamanho %sx%sx%s).");
             translations.add("command.villagemod.build.failed", "Não foi possível colocar a estrutura %s (ela está vazia?).");
+            translations.add("command.villagemod.construct.not_in_village", "Essa posição não está dentro de nenhuma vila.");
+            translations.add("command.villagemod.construct.started", "%s começou a construir: %s, em %s, %s, %s.");
+            translations.add("message.villagemod.construction_finished", "A obra %s de %s ficou pronta! Construída por %s.");
         }
     }
 }

@@ -2,6 +2,7 @@ package com.villagemod.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageChest;
@@ -11,6 +12,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -38,6 +40,15 @@ public class VillageSavedData extends SavedData {
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("items", Map.of()).forGetter(VillageChest::items)
     ).apply(instance, (x, y, z, items) -> new VillageChest(new BlockCoord(x, y, z), items)));
 
+    // Uma obra: {blueprint: "villagemod:small_house", x: .., y: .., z: .., progress: 42}.
+    private static final Codec<ConstructionSite> SITE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("blueprint").forGetter(ConstructionSite::blueprintId),
+            Codec.INT.fieldOf("x").forGetter(site -> site.origin().x()),
+            Codec.INT.fieldOf("y").forGetter(site -> site.origin().y()),
+            Codec.INT.fieldOf("z").forGetter(site -> site.origin().z()),
+            Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress)
+    ).apply(instance, (blueprint, x, y, z, progress) -> new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress)));
+
     private static final Codec<Village> VILLAGE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Village::id),
             Codec.STRING.fieldOf("name").forGetter(Village::name),
@@ -50,8 +61,12 @@ public class VillageSavedData extends SavedData {
             // usa a lista vazia em vez de dar erro. Assim mundos antigos continuam abrindo.
             UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents),
             // Baús da H3.3, também opcionais para os mundos salvos antes dela.
-            CHEST_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests)
-    ).apply(instance, Village::new));
+            CHEST_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests),
+            // Obras e construtor da H4.2 (opcionais para mundos salvos antes dela).
+            SITE_CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(Village::sites),
+            UUIDUtil.CODEC.optionalFieldOf("builder").forGetter(village -> Optional.ofNullable(village.builder()))
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null))));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -138,6 +153,32 @@ public class VillageSavedData extends SavedData {
 
     public void removeChest(Village village, BlockCoord chest) {
         village.removeChest(chest);
+        setDirty();
+    }
+
+    // ---- Obras (H4.2) ----
+
+    public ConstructionSite startConstruction(Village village, String blueprintId, BlockCoord origin) {
+        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0);
+        village.addSite(site);
+        setDirty();
+        return site;
+    }
+
+    public void setProgress(ConstructionSite site, int progress) {
+        if (site.progress() != progress) {
+            site.setProgress(progress);
+            setDirty();
+        }
+    }
+
+    public void finishConstruction(Village village, ConstructionSite site) {
+        village.removeSite(site);
+        setDirty();
+    }
+
+    public void setBuilder(Village village, @Nullable UUID builder) {
+        village.setBuilder(builder);
         setDirty();
     }
 
