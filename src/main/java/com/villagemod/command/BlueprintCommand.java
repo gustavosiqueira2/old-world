@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.economy.ResourceType;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
@@ -30,6 +31,7 @@ import java.util.Optional;
 //   /village blueprints                  -> lista as plantas carregadas
 //   /village build <planta> [posição]    -> TESTE: coloca a planta inteira de uma vez
 //   /village construct <planta> [posição] -> cria uma OBRA: o construtor da vila faz bloco a bloco (H4.2)
+//   /village upgrade [posição]           -> MELHORA o prédio pronto que está na posição (H4.4)
 public final class BlueprintCommand {
     private BlueprintCommand() {
     }
@@ -56,6 +58,12 @@ public final class BlueprintCommand {
                                         .executes(context -> construct(context.getSource(),
                                                 IdentifierArgument.getId(context, "blueprint"),
                                                 BlockPosArgument.getLoadedBlockPos(context, "pos"))))))
+                // /village upgrade [posição]: melhora o prédio onde você está (ou o da posição).
+                .then(Commands.literal("upgrade")
+                        .executes(context -> upgrade(context.getSource(), BlockPos.containing(context.getSource().getPosition())))
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(context -> upgrade(context.getSource(),
+                                        BlockPosArgument.getLoadedBlockPos(context, "pos")))))
                 .then(Commands.literal("build")
                         .then(Commands.argument("blueprint", IdentifierArgument.id())
                                 .suggests(BLUEPRINT_SUGGESTIONS)
@@ -111,6 +119,14 @@ public final class BlueprintCommand {
         source.sendSuccess(() -> Component.translatable("command.villagemod.build.done",
                 Component.translatable(blueprint.get().nameKey()), pos.getX(), pos.getY(), pos.getZ(),
                 size.getX(), size.getY(), size.getZ()), false);
+
+        // Dentro de uma vila, o prédio colocado passa a ser dela (assim dá para testar o /village upgrade
+        // sem esperar o construtor levantar o nível 1).
+        VillageSavedData villages = VillageSavedData.get(source.getServer());
+        villages.findContaining(level.dimension().identifier().toString(), pos.getX(), pos.getZ()).ifPresent(village -> {
+            villages.addBuilding(village, new Building(blueprint.get().id(), new BlockCoord(pos.getX(), pos.getY(), pos.getZ())));
+            source.sendSuccess(() -> Component.translatable("command.villagemod.build.registered", village.name()), false);
+        });
         return 1;
     }
 
@@ -137,6 +153,68 @@ public final class BlueprintCommand {
                 village.get().name(), Component.translatable(blueprint.get().nameKey()),
                 pos.getX(), pos.getY(), pos.getZ()), false);
         return 1;
+    }
+
+    // Melhoria (H4.4): acha o prédio pronto da vila que contém a posição e cria a obra do PRÓXIMO
+    // nível no lugar dele. Não derruba nada: o construtor pula os blocos que já estão certos
+    // (veja ConstructionPlans.nextAction) e só troca o que é diferente na planta nova.
+    private static int upgrade(CommandSourceStack source, BlockPos pos) {
+        VillageSavedData villages = VillageSavedData.get(source.getServer());
+        String dimension = source.getLevel().dimension().identifier().toString();
+        Optional<Village> village = villages.findContaining(dimension, pos.getX(), pos.getZ());
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.construct.not_in_village"));
+            return 0;
+        }
+        Optional<Building> building = village.get().buildings().stream()
+                .filter(b -> isInside(source, b, pos))
+                .findFirst();
+        if (building.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.upgrade.no_building"));
+            return 0;
+        }
+        Optional<Blueprint> current = BlueprintLibrary.get(building.get().blueprintId());
+        if (current.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.build.unknown_blueprint", building.get().blueprintId()));
+            return 0;
+        }
+        Blueprint.Upgrade upgrade = current.get().upgrade();
+        if (upgrade == null) {
+            source.sendFailure(Component.translatable("command.villagemod.upgrade.max_level",
+                    Component.translatable(current.get().nameKey())));
+            return 0;
+        }
+        Optional<Blueprint> next = BlueprintLibrary.get(upgrade.blueprintId());
+        if (next.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.build.unknown_blueprint", upgrade.blueprintId()));
+            return 0;
+        }
+        if (!ConstructionPlans.exists(source.getServer(), next.get())) {
+            source.sendFailure(Component.translatable("command.villagemod.build.missing_structure", next.get().structure()));
+            return 0;
+        }
+        BlockCoord origin = upgrade.originFrom(building.get().origin());
+        boolean alreadyQueued = village.get().sites().stream()
+                .anyMatch(site -> site.blueprintId().equals(next.get().id()) && site.origin().equals(origin));
+        if (alreadyQueued) {
+            source.sendFailure(Component.translatable("command.villagemod.upgrade.already_queued",
+                    Component.translatable(current.get().nameKey())));
+            return 0;
+        }
+        villages.startConstruction(village.get(), next.get().id(), origin);
+        source.sendSuccess(() -> Component.translatable("command.villagemod.upgrade.started", village.get().name(),
+                Component.translatable(current.get().nameKey()), Component.translatable(next.get().nameKey())), false);
+        return 1;
+    }
+
+    // A posição está dentro da área (x e z) do prédio? A altura não importa, assim funciona
+    // tanto em pé dentro da casa quanto em cima do telhado.
+    private static boolean isInside(CommandSourceStack source, Building building, BlockPos pos) {
+        return ConstructionPlans.get(source.getServer(), building.blueprintId()).map(plan -> {
+            BlockCoord o = building.origin();
+            return pos.getX() >= o.x() && pos.getX() < o.x() + plan.size().getX()
+                    && pos.getZ() >= o.z() && pos.getZ() < o.z() + plan.size().getZ();
+        }).orElse(false);
     }
 
     // "120 Madeira, 49 Pedra" (com os nomes traduzidos). Sem custo: "grátis".

@@ -1,5 +1,6 @@
 package com.villagemod.core.village;
 
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
 import org.jspecify.annotations.Nullable;
 
@@ -39,10 +40,14 @@ public class Village {
     // quando os moradores estão longe e não estão carregados. Moradores sem tipo aqui (de vilas
     // salvas antes disto) são descobertos quando o morador estiver carregado.
     private final Map<UUID, String> residentKinds;
+    // Os prédios PRONTOS (H4.4): cada obra terminada vira um prédio; uma melhoria substitui o antigo.
+    private final List<Building> buildings;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
-                   List<ConstructionSite> sites, @Nullable UUID builder, Map<UUID, String> residentKinds) {
+                   List<ConstructionSite> sites, @Nullable UUID builder, Map<UUID, String> residentKinds,
+                   List<Building> buildings) {
+        this.buildings = new ArrayList<>(buildings);
         this.residentKinds = new HashMap<>(residentKinds);
         this.id = id;
         this.name = name;
@@ -67,6 +72,18 @@ public class Village {
 
     public void removeSite(ConstructionSite site) {
         sites.remove(site);
+    }
+
+    public List<Building> buildings() {
+        return Collections.unmodifiableList(buildings);
+    }
+
+    // Registra um prédio pronto. Se ele é a MELHORIA de um prédio que já existia,
+    // o antigo sai da lista (é o mesmo prédio, agora no nível seguinte).
+    public void addBuilding(Building building) {
+        buildings.removeIf(old -> old.equals(building)
+                || old.isUpgradedBy(building.blueprintId(), building.origin()));
+        buildings.add(building);
     }
 
     @Nullable

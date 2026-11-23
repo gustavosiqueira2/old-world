@@ -6,6 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.economy.ResourceType;
+import com.villagemod.core.village.BlockCoord;
+import net.minecraft.core.Vec3i;
 import com.villagemod.registry.ModRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.resources.FileToIdConverter;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 // Lê as PLANTAS (arquivos JSON em data/<namespace>/blueprint/*.json) e entrega para o BlueprintLibrary.
 //
@@ -27,19 +30,31 @@ import java.util.Map;
 // editar um JSON de planta e testar sem fechar o jogo (rode o processResources e depois /reload).
 //
 // Formato do JSON:
-//   { "structure": "villagemod:small_house", "level": 1, "cost": { "wood": 40, "stone": 49 } }
+//   { "structure": "villagemod:small_house", "level": 1, "cost": { "wood": 40, "stone": 49 },
+//     "upgrade": { "blueprint": "villagemod:small_house_2", "offset": [0, 0, 0] } }   <- opcional
 public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
     // O que vem do JSON, antes de virar um Blueprint do core.
-    public record BlueprintJson(Identifier structure, int level, Map<String, Integer> cost) {
+    public record BlueprintJson(Identifier structure, int level, Map<String, Integer> cost, Optional<UpgradeJson> upgrade) {
     }
+
+    // "upgrade": { "blueprint": "villagemod:test_house_2", "offset": [-5, 0, 0] }
+    // Vec3i.CODEC lê a lista de 3 números [x, y, z]. Sem "offset", o canto é o mesmo (0, 0, 0).
+    public record UpgradeJson(Identifier blueprint, Vec3i offset) {
+    }
+
+    private static final Codec<UpgradeJson> UPGRADE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Identifier.CODEC.fieldOf("blueprint").forGetter(UpgradeJson::blueprint),
+            Vec3i.CODEC.optionalFieldOf("offset", Vec3i.ZERO).forGetter(UpgradeJson::offset)
+    ).apply(instance, UpgradeJson::new));
 
     private static final Codec<BlueprintJson> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.fieldOf("structure").forGetter(BlueprintJson::structure),
             Codec.INT.optionalFieldOf("level", 1).forGetter(BlueprintJson::level),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cost", Map.of()).forGetter(BlueprintJson::cost)
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cost", Map.of()).forGetter(BlueprintJson::cost),
+            UPGRADE_CODEC.optionalFieldOf("upgrade").forGetter(BlueprintJson::upgrade)
     ).apply(instance, BlueprintJson::new));
 
     public BlueprintLoader() {
@@ -62,8 +77,14 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
                     type -> cost.put(type, amount),
                     // Um recurso que não existe (erro de digitação no JSON, por exemplo): avisa no log.
                     () -> LOGGER.warn("Blueprint {}: unknown resource '{}' in cost, ignored", id, resource)));
-            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), cost));
+            // Converte a melhoria para o formato do core (sem classes do Minecraft).
+            Blueprint.Upgrade upgrade = json.upgrade().map(u -> new Blueprint.Upgrade(u.blueprint().toString(),
+                    new BlockCoord(u.offset().getX(), u.offset().getY(), u.offset().getZ()))).orElse(null);
+            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), cost, upgrade));
         });
+        // Avisa no log se uma melhoria aponta para uma planta que não existe (erro de digitação).
+        blueprints.stream().filter(b -> b.upgrade() != null && !loaded.containsKey(Identifier.parse(b.upgrade().blueprintId())))
+                .forEach(b -> LOGGER.warn("Blueprint {}: upgrade blueprint '{}' not found", b.id(), b.upgrade().blueprintId()));
         BlueprintLibrary.replaceAll(blueprints);
         LOGGER.info("Loaded {} village blueprints", blueprints.size());
     }

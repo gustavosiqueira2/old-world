@@ -1,6 +1,8 @@
 package com.villagemod.core.construction;
 
 import com.villagemod.core.economy.ResourceType;
+import com.villagemod.core.village.BlockCoord;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.EnumMap;
@@ -11,12 +13,26 @@ import java.util.Map;
 //  id        -> nome da planta, ex.: "villagemod:small_house" (vem do nome do arquivo JSON)
 //  structure -> qual arquivo .nbt tem os blocos, ex.: "villagemod:small_house"
 //               (fica em data/villagemod/structure/small_house.nbt)
-//  level     -> nível do prédio (1 = básico; a H4.4 vai usar níveis 2 e 3 para as melhorias)
+//  level     -> nível do prédio (1 = básico, 2 e 3 = melhorias)
 //  cost      -> quanto custa construir, em recursos abstratos da vila
+//  upgrade   -> a PRÓXIMA melhoria deste prédio (null = já é o nível máximo). Veja Upgrade.
 //
 // O nome que o jogador lê NÃO fica aqui: vem da tradução "blueprint.<namespace>.<nome>"
 // (ex.: "blueprint.villagemod.small_house" -> "Casa Pequena"), como todo texto do mod.
-public record Blueprint(String id, String structure, int level, Map<ResourceType, Integer> cost) {
+public record Blueprint(String id, String structure, int level, Map<ResourceType, Integer> cost,
+                        @Nullable Upgrade upgrade) {
+
+    // A melhoria de um prédio (H4.4):
+    //  blueprintId -> a planta do próximo nível, ex.: "villagemod:test_house_2"
+    //  offset      -> onde fica o canto do próximo nível, em relação ao canto deste.
+    //                 Ex.: (-5, 0, 0) = o nível 2 cresceu 5 blocos para o lado do x negativo.
+    //                 Assim o construtor sabe alinhar as duas plantas e só troca o que mudou.
+    public record Upgrade(String blueprintId, BlockCoord offset) {
+        // Onde a obra da melhoria começa, para um prédio com canto em "origin".
+        public BlockCoord originFrom(BlockCoord origin) {
+            return new BlockCoord(origin.x() + offset.x(), origin.y() + offset.y(), origin.z() + offset.z());
+        }
+    }
 
     public Blueprint {
         // Construtor "compacto" do record: roda antes de guardar os campos.

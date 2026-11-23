@@ -3,6 +3,8 @@ package com.villagemod.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.villagemod.core.construction.BlueprintLibrary;
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.economy.ResourceStock;
 import com.villagemod.core.economy.ResourceType;
 import com.villagemod.world.ResourceValues;
@@ -78,6 +80,19 @@ public final class VillageCommand {
         source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.header",
                 village.id(), village.name(), village.residents().size(), village.chests().size()), false);
 
+        // Prédios prontos (H4.4): "  Casa de Teste (nível 1) em 10, 64, -3".
+        if (!village.buildings().isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.buildings"), false);
+        }
+        for (Building building : village.buildings()) {
+            Component name = BlueprintLibrary.get(building.blueprintId())
+                    .<Component>map(blueprint -> Component.translatable(blueprint.nameKey()))
+                    .orElse(Component.literal(building.blueprintId()));
+            source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.building", name,
+                    building.origin().x(), building.origin().y(), building.origin().z()), false);
+        }
+
+        source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.chests"), false);
         Map<String, Integer> items = village.totalItems();
         if (items.isEmpty()) {
             source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.empty"), false);

@@ -98,7 +98,10 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.chest_marked", "This chest now belongs to %s. Its contents count as the village stock.");
             translations.add("message.villagemod.chest_unmarked", "This chest no longer belongs to %s.");
             translations.add("message.villagemod.chest_outside_village", "This chest is not inside any village.");
-            translations.add("command.villagemod.village.info.header", "#%s %s - %s settlers, %s chests. In the chests:");
+            translations.add("command.villagemod.village.info.header", "#%s %s - %s settlers, %s chests.");
+            translations.add("command.villagemod.village.info.buildings", "Buildings:");
+            translations.add("command.villagemod.village.info.building", "  %s at %s, %s, %s");
+            translations.add("command.villagemod.village.info.chests", "In the chests:");
             translations.add("command.villagemod.village.info.item", "  %sx %s");
             translations.add("command.villagemod.village.info.empty", "  (the chests are empty)");
             translations.add("command.villagemod.village.info.resource", "  = %s: %s");
@@ -109,6 +112,8 @@ public final class ModLanguageProvider {
             translations.add("resource.villagemod.food", "Food");
             // Plantas (H4.1)
             translations.add("blueprint.villagemod.small_house", "Small House");
+            translations.add("blueprint.villagemod.test_house_1", "Test House (level 1)");
+            translations.add("blueprint.villagemod.test_house_2", "Test House (level 2)");
             translations.add("command.villagemod.blueprints.empty", "No blueprints loaded.");
             translations.add("command.villagemod.blueprints.header", "Blueprints (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s");
@@ -120,6 +125,11 @@ public final class ModLanguageProvider {
             // Obras (H4.2)
             translations.add("command.villagemod.construct.not_in_village", "That position is not inside any village.");
             translations.add("command.villagemod.construct.started", "%s started building a %s at %s, %s, %s.");
+            translations.add("command.villagemod.build.registered", "Registered as a building of %s.");
+            translations.add("command.villagemod.upgrade.no_building", "There is no village building here. Stand inside one (or give its position).");
+            translations.add("command.villagemod.upgrade.max_level", "%s is already at the highest level.");
+            translations.add("command.villagemod.upgrade.already_queued", "%s is already being upgraded.");
+            translations.add("command.villagemod.upgrade.started", "%s will upgrade: %s -> %s.");
             translations.add("message.villagemod.construction_finished", "The %s of %s is finished! Built by %s.");
         }
     }
@@ -202,7 +212,10 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");
             translations.add("message.villagemod.chest_unmarked", "Este baú não é mais de %s.");
             translations.add("message.villagemod.chest_outside_village", "Este baú não está dentro de nenhuma vila.");
-            translations.add("command.villagemod.village.info.header", "#%s %s - %s moradores, %s baús. Nos baús:");
+            translations.add("command.villagemod.village.info.header", "#%s %s - %s moradores, %s baús.");
+            translations.add("command.villagemod.village.info.buildings", "Prédios:");
+            translations.add("command.villagemod.village.info.building", "  %s em %s, %s, %s");
+            translations.add("command.villagemod.village.info.chests", "Nos baús:");
             translations.add("command.villagemod.village.info.item", "  %sx %s");
             translations.add("command.villagemod.village.info.empty", "  (os baús estão vazios)");
             translations.add("command.villagemod.village.info.resource", "  = %s: %s");
@@ -212,6 +225,8 @@ public final class ModLanguageProvider {
             translations.add("resource.villagemod.stone", "Pedra");
             translations.add("resource.villagemod.food", "Comida");
             translations.add("blueprint.villagemod.small_house", "Casa Pequena");
+            translations.add("blueprint.villagemod.test_house_1", "Casa de Teste (nível 1)");
+            translations.add("blueprint.villagemod.test_house_2", "Casa de Teste (nível 2)");
             translations.add("command.villagemod.blueprints.empty", "Nenhuma planta carregada.");
             translations.add("command.villagemod.blueprints.header", "Plantas (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s");
@@ -222,6 +237,11 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.failed", "Não foi possível colocar a estrutura %s (ela está vazia?).");
             translations.add("command.villagemod.construct.not_in_village", "Essa posição não está dentro de nenhuma vila.");
             translations.add("command.villagemod.construct.started", "%s começou a construir: %s, em %s, %s, %s.");
+            translations.add("command.villagemod.build.registered", "Registrado como prédio de %s.");
+            translations.add("command.villagemod.upgrade.no_building", "Não há prédio da vila aqui. Fique dentro de um (ou informe a posição).");
+            translations.add("command.villagemod.upgrade.max_level", "%s já está no nível máximo.");
+            translations.add("command.villagemod.upgrade.already_queued", "%s já está sendo melhorado.");
+            translations.add("command.villagemod.upgrade.started", "%s vai melhorar: %s -> %s.");
             translations.add("message.villagemod.construction_finished", "A obra %s de %s ficou pronta! Construída por %s.");
         }
     }

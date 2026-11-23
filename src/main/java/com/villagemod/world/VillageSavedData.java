@@ -2,6 +2,7 @@ package com.villagemod.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
@@ -49,6 +50,14 @@ public class VillageSavedData extends SavedData {
             Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress)
     ).apply(instance, (blueprint, x, y, z, progress) -> new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress)));
 
+    // Um prédio pronto (H4.4): {blueprint: "villagemod:test_house_1", x: .., y: .., z: ..}.
+    private static final Codec<Building> BUILDING_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("blueprint").forGetter(Building::blueprintId),
+            Codec.INT.fieldOf("x").forGetter(building -> building.origin().x()),
+            Codec.INT.fieldOf("y").forGetter(building -> building.origin().y()),
+            Codec.INT.fieldOf("z").forGetter(building -> building.origin().z())
+    ).apply(instance, (blueprint, x, y, z) -> new Building(blueprint, new BlockCoord(x, y, z))));
+
     private static final Codec<Village> VILLAGE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Village::id),
             Codec.STRING.fieldOf("name").forGetter(Village::name),
@@ -68,9 +77,11 @@ public class VillageSavedData extends SavedData {
             // Tipo de cada morador: {"<uuid>": "man"}. As chaves de um mapa salvo precisam ser texto,
             // por isso o UUID vai no formato de texto (STRING_CODEC).
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.STRING).optionalFieldOf("resident_kinds", Map.of())
-                    .forGetter(Village::residentKinds)
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder, kinds) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null), kinds)));
+                    .forGetter(Village::residentKinds),
+            // Prédios prontos da H4.4 (opcional para mundos salvos antes dela).
+            BUILDING_CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(Village::buildings)
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder, kinds, buildings) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null), kinds, buildings)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -189,8 +200,16 @@ public class VillageSavedData extends SavedData {
         }
     }
 
+    // A obra acabou: sai da fila e vira um prédio pronto (se era melhoria, substitui o prédio antigo).
     public void finishConstruction(Village village, ConstructionSite site) {
         village.removeSite(site);
+        village.addBuilding(new Building(site.blueprintId(), site.origin()));
+        setDirty();
+    }
+
+    // Registra um prédio pronto sem obra (usado pelo /village build, que coloca tudo de uma vez).
+    public void addBuilding(Village village, Building building) {
+        village.addBuilding(building);
         setDirty();
     }
 
