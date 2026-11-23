@@ -6,5 +6,15 @@
   "cost": {
     "wood": 24,
     "stone": 160
+  },
+  "workplace": {
+    "workers": 1,
+    "workstation": "villagemod:bread_oven",
+    "profession": "baker",
+    "tool": "minecraft:bread",
+    "production": {
+      "item": "minecraft:bread",
+      "per_day": 4
+    }
   }
 }

@@ -49,6 +49,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
+            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
             BlockPos chestPos = CHEST_OFFSET.offset(0, y, 0);
@@ -63,7 +64,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
                         new BlockPos(2, y, -3), EntitySpawnReason.MOB_SUMMONED, false, false);
                 // O tipo é sorteado ao nascer: 1 em 3 dá criança, que não trabalha e travava o teste.
-                settler.setKind(SettlerKind.MAN);
+                settler.assignKind(SettlerKind.MAN); // homem, com nome de homem
                 villages.addResident(village, settler.getUUID(), SettlerKind.MAN.id());
 
                 level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());

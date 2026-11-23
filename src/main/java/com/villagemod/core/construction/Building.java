@@ -11,6 +11,12 @@ import com.villagemod.core.village.BlockCoord;
 // a melhoria é uma obra nova (a planta do próximo nível) no mesmo lugar.
 public record Building(String blueprintId, BlockCoord origin) {
 
+    // A chave da TAREFA de trabalho deste prédio (H5.2), se ele for um local de trabalho:
+    // "work:villagemod:e_fac_bread@10,64,-3". Também guarda o estado do local (Village.workplaces).
+    public String workKey() {
+        return "work:" + blueprintId + "@" + origin.x() + "," + origin.y() + "," + origin.z();
+    }
+
     // Este prédio é o que a obra "site" está melhorando?
     // (A planta dele aponta para a planta da obra, e o canto bate com o deslocamento.)
     public boolean isUpgradedBy(String siteBlueprintId, BlockCoord siteOrigin) {

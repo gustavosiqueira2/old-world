@@ -2,6 +2,7 @@ package com.villagemod.core.village;
 
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
+import com.villagemod.core.work.WorkplaceState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -49,12 +50,17 @@ public class Village {
     private final Map<UUID, Integer> hungryDays;
     // O dia (número do dia do mundo) da última refeição da vila. -1 = nunca (vila nova ou de antes da H5.1).
     private long lastMealDay;
+    // H5.2: o estado de cada LOCAL DE TRABALHO pronto (prioridade e progresso da produção),
+    // pela chave da tarefa do prédio (Building.workKey). Salvo.
+    private final Map<String, WorkplaceState> workplaces;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
                    List<ConstructionSite> sites, Map<UUID, String> residentKinds,
                    List<Building> buildings, boolean autoBuild,
-                   Map<UUID, Integer> hungryDays, long lastMealDay) {
+                   Map<UUID, Integer> hungryDays, long lastMealDay,
+                   Map<String, WorkplaceState> workplaces) {
+        this.workplaces = new LinkedHashMap<>(workplaces);
         this.hungryDays = new HashMap<>(hungryDays);
         this.lastMealDay = lastMealDay;
         this.autoBuild = autoBuild;
@@ -124,9 +130,47 @@ public class Village {
     // Registra um prédio pronto. Se ele é a MELHORIA de um prédio que já existia,
     // o antigo sai da lista (é o mesmo prédio, agora no nível seguinte).
     public void addBuilding(Building building) {
-        buildings.removeIf(old -> old.equals(building)
-                || old.isUpgradedBy(building.blueprintId(), building.origin()));
+        buildings.removeIf(old -> {
+            boolean replaced = old.equals(building) || old.isUpgradedBy(building.blueprintId(), building.origin());
+            if (replaced && !old.equals(building)) {
+                workplaces.remove(old.workKey()); // o local antigo virou outro prédio
+            }
+            return replaced;
+        });
         buildings.add(building);
+    }
+
+    // ---- Locais de trabalho (H5.2) ----
+
+    public Map<String, WorkplaceState> workplaces() {
+        return Collections.unmodifiableMap(workplaces);
+    }
+
+    // O estado do local de trabalho deste prédio (cria um novo, com prioridade 5, se ainda não existe).
+    public WorkplaceState workplace(Building building) {
+        return workplaces.computeIfAbsent(building.workKey(), key -> WorkplaceState.createDefault());
+    }
+
+    // O prédio com esta chave de tarefa de trabalho (ou null se ele não existe mais).
+    @Nullable
+    public Building findBuildingByWorkKey(String taskKey) {
+        for (Building building : buildings) {
+            if (building.workKey().equals(taskKey)) {
+                return building;
+            }
+        }
+        return null;
+    }
+
+    // Todos que estão nesta tarefa agora (um local de trabalho pode ter várias vagas).
+    public List<UUID> workersOf(String taskKey) {
+        List<UUID> workers = new ArrayList<>();
+        assignments.forEach((resident, key) -> {
+            if (key.equals(taskKey)) {
+                workers.add(resident);
+            }
+        });
+        return workers;
     }
 
     // A obra com esta chave de tarefa (ou null se ela não existe mais).

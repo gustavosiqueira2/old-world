@@ -115,6 +115,11 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_building", "building");
             translations.add("screen.villagemod.village_view.phase_fetching", "fetching materials");
             translations.add("screen.villagemod.village_view.phase_waiting", "missing materials");
+            translations.add("screen.villagemod.village_view.phase_working", "working");
+            translations.add("screen.villagemod.village_view.phase_walking", "going to the workstation");
+            translations.add("screen.villagemod.village_view.phase_full", "chests full");
+            translations.add("task.villagemod.work", "%s (%s)");
+            translations.add("profession.villagemod.baker", "Baker");
             translations.add("screen.villagemod.village_view.missing", "Missing: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materials (%s)");
@@ -272,6 +277,11 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_building", "construindo");
             translations.add("screen.villagemod.village_view.phase_fetching", "buscando material");
             translations.add("screen.villagemod.village_view.phase_waiting", "faltando material");
+            translations.add("screen.villagemod.village_view.phase_working", "trabalhando");
+            translations.add("screen.villagemod.village_view.phase_walking", "indo para o posto");
+            translations.add("screen.villagemod.village_view.phase_full", "baús cheios");
+            translations.add("task.villagemod.work", "%s (%s)");
+            translations.add("profession.villagemod.baker", "Padeiro");
             translations.add("screen.villagemod.village_view.missing", "Faltam: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materiais (%s)");

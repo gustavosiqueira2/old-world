@@ -1,7 +1,11 @@
 package com.villagemod.registry;
 
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
+import com.villagemod.core.construction.Workplace;
+import com.villagemod.core.work.WorkplaceState;
+import com.villagemod.world.Workplaces;
 import com.villagemod.core.village.DailySchedule;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.Village;
@@ -127,10 +131,14 @@ public final class ModNetworking {
             VillageSavedData villages = VillageSavedData.get(context.server());
             villages.findById(payload.villageId()).ifPresent(village -> {
                 ConstructionSite site = village.findSite(payload.taskKey());
-                if (site == null) {
+                Building building = village.findBuildingByWorkKey(payload.taskKey());
+                if (site != null) {
+                    villages.setPriority(site, payload.priority());
+                } else if (building != null && Workplaces.of(building).isPresent()) {
+                    villages.setWorkPriority(village, building, payload.priority()); // local de trabalho (H5.2)
+                } else {
                     return; // a tarefa acabou enquanto o jogador clicava
                 }
-                villages.setPriority(site, payload.priority());
                 VillageWork.schedule(context.server(), village);
                 sendTasks(context.player(), village);
             });
@@ -183,12 +191,8 @@ public final class ModNetworking {
             ServerPlayNetworking.send(player, new VillageTasksPayload(village.id(), village.name(), List.of()));
             return;
         }
-        List<ConstructionSite> sites = new ArrayList<>(village.sites());
-        // sort é "estável": com a mesma prioridade, mantém a ordem da fila (a mais antiga antes).
-        sites.sort(Comparator.comparingInt(ConstructionSite::priority).reversed());
-
         List<VillageTasksPayload.TaskInfo> tasks = new ArrayList<>();
-        for (ConstructionSite site : sites) {
+        for (ConstructionSite site : village.sites()) {
             var plan = ConstructionPlans.get(level.getServer(), site.blueprintId());
             int clearSteps = plan.map(p -> p.clearOrder().size()).orElse(0);
             int buildSteps = plan.map(p -> p.buildOrder().size()).orElse(0);
@@ -200,6 +204,24 @@ public final class ModNetworking {
                     materials(level, village, site, worker),
                     new VillageTasksPayload.BuildInfo(site.blueprintId(), site.progress(), clearSteps, buildSteps)));
         }
+        // H5.2: os locais de trabalho. A barra mostra o progresso do PRÓXIMO item produzido
+        // (BuildInfo sem fase de limpeza: progress / ticks por item).
+        for (Building building : village.buildings()) {
+            Workplace workplace = Workplaces.of(building).orElse(null);
+            if (workplace == null) {
+                continue;
+            }
+            WorkplaceState state = village.workplace(building);
+            List<UUID> workers = village.workersOf(building.workKey());
+            Entity worker = workers.isEmpty() ? null : level.getEntity(workers.getFirst());
+            tasks.add(new VillageTasksPayload.TaskInfo(building.workKey(), TaskType.WORK.id(), state.priority(),
+                    false, workerInfo(worker), state.status(), Map.of(), List.of(),
+                    new VillageTasksPayload.BuildInfo(building.blueprintId(), state.progress(), 0,
+                            workplace.produces() ? workplace.ticksPerItem() : 0)));
+        }
+        // A ordem do distribuidor: prioridade maior primeiro. sort é "estável": com a mesma
+        // prioridade, mantém a ordem acima (obras na ordem da fila, depois os locais de trabalho).
+        tasks.sort(Comparator.comparingInt(VillageTasksPayload.TaskInfo::priority).reversed());
         ServerPlayNetworking.send(player, new VillageTasksPayload(village.id(), village.name(), tasks));
     }
 
@@ -224,12 +246,15 @@ public final class ModNetworking {
             }
             String task = village.taskOf(resident);
             ConstructionSite site = task == null ? null : village.findSite(task);
+            // H5.2: vaga num local de trabalho. O rótulo leva a profissão e a planta: "baker|villagemod:e_fac_bread".
+            Building workBuilding = task == null ? null : village.findBuildingByWorkKey(task);
+            Workplace workplace = workBuilding == null ? null : Workplaces.of(workBuilding).orElse(null);
             String activity;
             if (settler.getKind() == SettlerKind.CHILD) {
                 activity = "child";
             } else if (settler.isSleeping()) {
                 activity = "sleeping";
-            } else if (site != null) {
+            } else if (site != null || workplace != null) {
                 activity = "working";
             } else if (DailySchedule.isGatheringTime(level.getOverworldClockTime())) {
                 activity = "gathering";
@@ -238,7 +263,9 @@ public final class ModNetworking {
             }
             residents.add(new VillageResidentsPayload.ResidentInfo(settler.getName().getString(), settler.getKind().id(),
                     settler.getVariant(), activity,
-                    site == null ? "" : TaskType.BUILD.id(), site == null ? "" : site.blueprintId(),
+                    site != null ? TaskType.BUILD.id() : workplace != null ? TaskType.WORK.id() : "",
+                    site != null ? site.blueprintId()
+                            : workplace != null ? workplace.profession() + "|" + workBuilding.blueprintId() : "",
                     village.isHungry(resident)));
         }
         ServerPlayNetworking.send(player, new VillageResidentsPayload(village.id(), village.name(), residents));

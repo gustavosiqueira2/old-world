@@ -20,12 +20,14 @@ import java.util.Map;
 //  category  -> para que serve: casa, trabalho ou enfeite (a vila usa para escolher o que construir)
 //  cost      -> quanto custa construir, em recursos abstratos da vila
 //  upgrade   -> a PRÓXIMA melhoria deste prédio (null = já é o nível máximo). Veja Upgrade.
+//  workplace -> o local de trabalho do prédio pronto (vagas, posto, produção). null = não é local de trabalho.
 //
 // O nome que o jogador lê NÃO fica aqui: vem da tradução "blueprint.<namespace>.<nome>"
 // (ex.: "blueprint.villagemod.small_house" -> "Casa Pequena"), como todo texto do mod.
 public record Blueprint(String id, String structure, int level, int yOffset, BuildingCategory category,
                         Map<ResourceType, Integer> cost,
-                        @Nullable Upgrade upgrade) {
+                        @Nullable Upgrade upgrade,
+                        @Nullable Workplace workplace) {
 
     // A melhoria de um prédio (H4.4):
     //  blueprintId -> a planta do próximo nível, ex.: "villagemod:test_house_2"

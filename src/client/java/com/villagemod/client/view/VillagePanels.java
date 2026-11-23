@@ -833,6 +833,16 @@ public final class VillagePanels {
 
     // "Construindo: Casa Pequena", "Livre", "Dormindo"...
     private static Component activityText(VillageResidentsPayload.ResidentInfo resident) {
+        if ("working".equals(resident.activity()) && "work".equals(resident.taskType())) {
+            // Vaga num local de trabalho (H5.2): o rótulo é "profissão|planta" -> "Padeiro (Padaria)".
+            String label = resident.taskLabel();
+            int bar = label.indexOf('|');
+            String profession = bar < 0 ? label : label.substring(0, bar);
+            String blueprint = bar < 0 ? "" : label.substring(bar + 1);
+            return Component.translatable("task.villagemod.work",
+                    Component.translatable("profession.villagemod." + profession),
+                    Component.translatable("blueprint." + blueprint.replace(':', '.')));
+        }
         if ("working".equals(resident.activity())) {
             Component label = Component.translatable("blueprint." + resident.taskLabel().replace(':', '.'));
             return Component.translatable("task.villagemod." + resident.taskType(), label);
@@ -871,6 +881,10 @@ public final class VillagePanels {
             case "waiting" -> "screen.villagemod.village_view.phase_waiting";
             case "building" -> "screen.villagemod.village_view.phase_building";
             case "clearing" -> "screen.villagemod.village_view.phase_clearing";
+            // Locais de trabalho (H5.2).
+            case "working" -> "screen.villagemod.village_view.phase_working";
+            case "walking" -> "screen.villagemod.village_view.phase_walking";
+            case "full" -> "screen.villagemod.village_view.phase_full";
             // Status ainda desconhecido (ninguém trabalhou nela desde que o mundo abriu): deduz pela fase.
             default -> build.clearing()
                     ? "screen.villagemod.village_view.phase_clearing"

@@ -33,6 +33,7 @@ public class StarterChestClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
+            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
             world.getServer().runCommand("time set 1000"); // de dia: os moradores trabalham
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();

@@ -129,6 +129,22 @@ public final class VillageChests {
         return taken;
     }
 
+    // Guarda até "amount" unidades de "item" nos baús carregados da vila, um baú depois do outro
+    // (usado pela produção dos locais de trabalho, H5.2). Devolve quantas guardou (menos = baús cheios).
+    public static int putInVillage(ServerLevel level, Village village, Item item, int amount) {
+        int stored = 0;
+        for (VillageChest chest : village.chests()) {
+            if (stored >= amount) {
+                break;
+            }
+            LoadedChest loaded = load(level, chest);
+            if (loaded != null) {
+                stored += put(loaded.container(), item, amount - stored);
+            }
+        }
+        return stored;
+    }
+
     // Guarda até "amount" unidades de "item" no baú (completa pilhas iguais, depois usa espaços vazios).
     // Devolve quantas guardou.
     public static int put(Container container, Item item, int amount) {

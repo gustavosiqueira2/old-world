@@ -18,6 +18,7 @@ public class BlueprintClientGameTest implements FabricClientGameTest {
         // Cria um mundo de teste (plano, sempre com as mesmas configurações).
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
+            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
 
             // Altura do chão em (0, 5): o primeiro bloco livre acima do terreno.
             int y = world.getServer().computeOnServer(server ->

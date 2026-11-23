@@ -10,7 +10,8 @@
 			"com.villagemod.test.BlueprintClientGameTest",
 			"com.villagemod.test.ConstructionClientGameTest",
 			"com.villagemod.test.NeedsClientGameTest",
-			"com.villagemod.test.StarterChestClientGameTest"
+			"com.villagemod.test.StarterChestClientGameTest",
+			"com.villagemod.test.WorkplaceClientGameTest"
 		]
 	},
 	"depends": {

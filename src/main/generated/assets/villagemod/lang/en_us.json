@@ -96,6 +96,7 @@
   "need_status.villagemod.low": "Low",
   "need_status.villagemod.missing": "Missing",
   "need_status.villagemod.ok": "OK",
+  "profession.villagemod.baker": "Baker",
   "resource.villagemod.food": "Food",
   "resource.villagemod.stone": "Stone",
   "resource.villagemod.wood": "Wood",
@@ -123,7 +124,10 @@
   "screen.villagemod.village_view.phase_building": "building",
   "screen.villagemod.village_view.phase_clearing": "clearing the ground",
   "screen.villagemod.village_view.phase_fetching": "fetching materials",
+  "screen.villagemod.village_view.phase_full": "chests full",
   "screen.villagemod.village_view.phase_waiting": "missing materials",
+  "screen.villagemod.village_view.phase_walking": "going to the workstation",
+  "screen.villagemod.village_view.phase_working": "working",
   "screen.villagemod.village_view.priority_tooltip": "Priority %s (click: +1, right-click: -1)",
   "screen.villagemod.village_view.resident_away": "(far away)",
   "screen.villagemod.village_view.residents": "Residents (%s)",
@@ -138,5 +142,6 @@
   "screen.villagemod.village_view.tasks_more": "+%s more tasks",
   "screen.villagemod.village_view.worker": "%s - %s",
   "tag.item.villagemod.village_food": "Village Food",
-  "task.villagemod.build": "Building: %s"
+  "task.villagemod.build": "Building: %s",
+  "task.villagemod.work": "%s (%s)"
 }

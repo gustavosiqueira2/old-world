@@ -7,7 +7,9 @@ package com.villagemod.core.work;
 // do morador que EXECUTA (como o BuildGoal). O distribuidor (WorkScheduler) não muda: ele só
 // enxerga tarefas com prioridade e vagas.
 public enum TaskType {
-    BUILD("build");
+    BUILD("build"),
+    // H5.2: ocupar uma vaga num local de trabalho (padaria...). Executado pelo WorkGoal.
+    WORK("work");
 
     private final String id;
 

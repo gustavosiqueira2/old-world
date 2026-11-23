@@ -1,7 +1,9 @@
 package com.villagemod.world;
 
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
+import com.villagemod.core.construction.Workplace;
 import com.villagemod.core.village.DailySchedule;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.Village;
@@ -46,6 +48,13 @@ public final class VillageWork {
             if (server.getTickCount() % INTERVAL == 0) {
                 for (Village village : VillageSavedData.get(server).all()) {
                     schedule(server, village);
+                    // H5.2: os locais de trabalho produzem (quem está no posto adianta o relógio).
+                    // Fica aqui, e não no schedule, porque o schedule também roda quando o jogador
+                    // muda uma prioridade, e isso não pode adiantar a produção.
+                    ServerLevel level = levelOf(server, village);
+                    if (level != null) {
+                        Workplaces.tick(level, village, INTERVAL);
+                    }
                 }
             }
         });
@@ -62,6 +71,16 @@ public final class VillageWork {
                 // 1 trabalhador por obra, por enquanto (dois no mesmo prédio precisariam combinar
                 // quem coloca qual bloco; fica para depois).
                 tasks.add(new WorkTask(site.taskKey(), TaskType.BUILD, site.priority(), i, 1));
+            }
+        }
+        // H5.2: cada LOCAL DE TRABALHO pronto (padaria...) = 1 tarefa de trabalhar, com "workers" vagas.
+        // A ordem continua depois das obras (empate de prioridade: as obras primeiro).
+        int order = sites.size();
+        for (Building building : village.buildings()) {
+            Workplace workplace = Workplaces.of(building).orElse(null);
+            if (workplace != null) {
+                tasks.add(new WorkTask(building.workKey(), TaskType.WORK, village.workplace(building).priority(),
+                        order++, workplace.workers()));
             }
         }
         return tasks;

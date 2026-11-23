@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.core.work.WorkTask;
+import com.villagemod.core.work.WorkplaceState;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageChest;
@@ -63,6 +64,12 @@ public class VillageSavedData extends SavedData {
             Codec.INT.fieldOf("z").forGetter(building -> building.origin().z())
     ).apply(instance, (blueprint, x, y, z) -> new Building(blueprint, new BlockCoord(x, y, z))));
 
+    // Estado de um local de trabalho (H5.2): {priority: 5, progress: 1200}.
+    private static final Codec<WorkplaceState> WORKPLACE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.optionalFieldOf("priority", WorkTask.DEFAULT_PRIORITY).forGetter(WorkplaceState::priority),
+            Codec.INT.optionalFieldOf("progress", 0).forGetter(WorkplaceState::progress)
+    ).apply(instance, WorkplaceState::new));
+
     private static final Codec<Village> VILLAGE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Village::id),
             Codec.STRING.fieldOf("name").forGetter(Village::name),
@@ -91,11 +98,15 @@ public class VillageSavedData extends SavedData {
             // H5.1: dias sem comer de cada morador ({"<uuid>": 2}) e o dia da última refeição.
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.INT).optionalFieldOf("hungry_days", Map.of())
                     .forGetter(Village::hungryDays),
-            Codec.LONG.optionalFieldOf("last_meal_day", -1L).forGetter(Village::lastMealDay)
+            Codec.LONG.optionalFieldOf("last_meal_day", -1L).forGetter(Village::lastMealDay),
+            // H5.2: locais de trabalho {"work:villagemod:e_fac_bread@1,64,2": {priority: 5, progress: 1200}}.
+            // (16 campos: é o máximo de um RecordCodecBuilder. O próximo campo vai precisar agrupar alguns.)
+            Codec.unboundedMap(Codec.STRING, WORKPLACE_CODEC).optionalFieldOf("workplaces", Map.of())
+                    .forGetter(Village::workplaces)
     ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild,
-                       hungryDays, lastMealDay) ->
+                       hungryDays, lastMealDay, workplaces) ->
             new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild,
-                    hungryDays, lastMealDay)));
+                    hungryDays, lastMealDay, workplaces)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -254,6 +265,24 @@ public class VillageSavedData extends SavedData {
     }
 
     // O jogador mudou a prioridade de uma obra no painel.
+    // Muda a prioridade da tarefa de trabalho de um local (H5.2).
+    public void setWorkPriority(Village village, Building building, int priority) {
+        WorkplaceState state = village.workplace(building);
+        if (state.priority() != WorkTask.clampPriority(priority)) {
+            state.setPriority(priority);
+            setDirty();
+        }
+    }
+
+    // Guarda o progresso da produção de um local (H5.2).
+    public void setWorkProgress(Village village, Building building, int progress) {
+        WorkplaceState state = village.workplace(building);
+        if (state.progress() != progress) {
+            state.setProgress(progress);
+            setDirty();
+        }
+    }
+
     public void setPriority(ConstructionSite site, int priority) {
         if (site.priority() != WorkTask.clampPriority(priority)) {
             site.setPriority(priority);
