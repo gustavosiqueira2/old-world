@@ -1,5 +1,6 @@
 package com.villagemod.registry;
 
+import com.villagemod.content.item.BedAssignerItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 
@@ -19,6 +20,11 @@ public final class ModItems {
     // SpawnEggItem::new é a classe de item do jogo que sabe "chocar" a entidade ao ser usada.
     public static final Item SETTLER_SPAWN_EGG = ModRegistry.registerItem("settler_spawn_egg",
             new Item.Properties().spawnEgg(ModEntities.SETTLER), SpawnEggItem::new);
+
+    // Item de teste: liga uma cama a um morador (H2.4). stacksTo(1): não empilha,
+    // porque cada um guarda uma cama diferente dentro dele.
+    public static final Item BED_ASSIGNER = ModRegistry.registerItem("bed_assigner",
+            new Item.Properties().stacksTo(1), BedAssignerItem::new);
 
     // Mesmo truque do ModBlocks: chamar este método faz a classe carregar e registrar os itens.
     public static void initialize() {

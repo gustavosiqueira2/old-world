@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "villagemod:item/bed_assigner"
+  }
+}

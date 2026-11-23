@@ -1,8 +1,10 @@
 package com.villagemod.content.entity;
 
+import com.villagemod.content.item.BedAssignerItem;
 import com.villagemod.core.village.SettlerDialogue;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.SettlerNames;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -19,6 +21,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
@@ -44,8 +47,28 @@ public class SettlerEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> VARIANT =
             SynchedEntityData.defineId(SettlerEntity.class, EntityDataSerializers.INT);
 
+    // Raio (em blocos) em volta da cama em que o morador passeia de dia.
+    private static final int HOME_RADIUS = 16;
+
+    // A cama deste morador (a cabeceira), ou null se ele ainda não tem cama.
+    // Só o servidor usa isto (a IA roda no servidor), então não precisa ser sincronizado.
+    @Nullable
+    private BlockPos bedPos;
+
     public SettlerEntity(EntityType<? extends SettlerEntity> type, Level level) {
         super(type, level);
+    }
+
+    @Nullable
+    public BlockPos getBedPos() {
+        return bedPos;
+    }
+
+    // Dá uma cama ao morador. A cama vira o centro da "casa" dele: setHomeTo é do próprio jogo
+    // e faz o passeio aleatório escolher destinos só dentro desse raio.
+    public void assignBed(BlockPos bed) {
+        this.bedPos = bed.immutable();
+        setHomeTo(bed, HOME_RADIUS);
     }
 
     // Atributos: os "números" da entidade. São registrados no ModEntities.
@@ -98,6 +121,11 @@ public class SettlerEntity extends PathfinderMob {
     // Chamado quando um jogador clica com o botão direito no morador.
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        // Com o Marcador de Cama na mão, o morador não conversa: PASS deixa o item agir
+        // (o jogo chama o item.interactLivingEntity quando a entidade "passa a vez").
+        if (player.getItemInHand(hand).getItem() instanceof BedAssignerItem) {
+            return InteractionResult.PASS;
+        }
         // Só no servidor (senão a frase seria sorteada duas vezes, uma em cada lado),
         // e só com a mão principal (o jogo chama este método uma vez para cada mão).
         if (!level().isClientSide() && hand == InteractionHand.MAIN_HAND) {
@@ -115,6 +143,8 @@ public class SettlerEntity extends PathfinderMob {
         super.addAdditionalSaveData(output);
         output.putString("kind", getKind().id());
         output.putInt("variant", getVariant());
+        // storeNullable: se não tiver cama (null), simplesmente não salva nada.
+        output.storeNullable("bed", BlockPos.CODEC, bedPos);
     }
 
     // CARREGAR: lê de volta o que foi salvo acima, quando o mundo abre.
@@ -125,6 +155,8 @@ public class SettlerEntity extends PathfinderMob {
         int variant = input.getIntOr("variant", 0);
         // Garante que o número está dentro do limite (caso o número de texturas diminua um dia).
         this.entityData.set(VARIANT, Math.floorMod(variant, SettlerKind.TEXTURE_VARIANTS));
+        // read devolve um Optional: "talvez tenha valor". ifPresent só roda se a cama foi salva.
+        input.read("bed", BlockPos.CODEC).ifPresent(this::assignBed);
     }
 
     // Goals (objetivos) são a IA do mob. A cada momento ele escolhe o objetivo
@@ -132,10 +164,12 @@ public class SettlerEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));                       // nada para não se afogar
-        this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));                  // corre quando apanha
-        this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 1.0)); // passeia, evitando a água
-        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0f)); // olha para jogadores a até 8 blocos
-        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));            // olha em volta quando está parado
+        this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));                  // corre quando apanha (acorda se estiver dormindo)
+        this.goalSelector.addGoal(2, new SleepInBedGoal(this));                  // à noite: vai para a cama e dorme
+        this.goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 1.0)); // se estiver longe de casa, volta
+        this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0)); // passeia (perto de casa, se tiver)
+        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0f)); // olha para jogadores a até 8 blocos
+        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));            // olha em volta quando está parado
     }
 
     // Mobs comuns "somem" (despawn) quando o jogador vai para longe, para o mundo não lotar.

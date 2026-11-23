@@ -33,6 +33,10 @@ public final class ModLanguageProvider {
             translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
             translations.add(ModEntities.SETTLER, "Settler");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Settler Spawn Egg");
+            translations.add(ModItems.BED_ASSIGNER, "Bed Assigner (test)");
+            translations.add("message.villagemod.bed_selected", "Bed selected. Now click on a settler.");
+            translations.add("message.villagemod.bed_none_selected", "No bed selected. Sneak and click on a bed first.");
+            translations.add("message.villagemod.bed_assigned", "%s now sleeps in this bed.");
 
             // Conversa do morador (H2.3). As quantidades precisam bater com SettlerDialogue.Topic.
             translations.add("message.villagemod.settler_says", "%s: \"%s\"");
@@ -78,6 +82,10 @@ public final class ModLanguageProvider {
             translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
             translations.add(ModEntities.SETTLER, "Morador");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Ovo Gerador de Morador");
+            translations.add(ModItems.BED_ASSIGNER, "Marcador de Cama (teste)");
+            translations.add("message.villagemod.bed_selected", "Cama marcada. Agora clique num morador.");
+            translations.add("message.villagemod.bed_none_selected", "Nenhuma cama marcada. Agache e clique numa cama primeiro.");
+            translations.add("message.villagemod.bed_assigned", "%s agora dorme nesta cama.");
 
             translations.add("message.villagemod.settler_says", "%s: \"%s\"");
             translations.add("dialogue.villagemod.work.1", "A roça não se planta sozinha.");
