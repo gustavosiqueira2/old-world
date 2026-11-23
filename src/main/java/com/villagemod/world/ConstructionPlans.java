@@ -17,6 +17,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import org.jspecify.annotations.Nullable;
 
@@ -50,7 +52,9 @@ public final class ConstructionPlans {
 
     // O plano de uma planta: o tamanho, a ordem de limpeza e a ordem de construção.
     // "target" = o bloco que a planta quer em cada posição (para não "limpar" o que já está certo).
-    public record Plan(Vec3i size, List<BlockPos> clearOrder, List<Step> buildOrder, Map<BlockPos, BlockState> target) {
+    // "beds" = quantas camas o prédio tem (conta as cabeceiras): a vila usa para saber se falta casa.
+    public record Plan(Vec3i size, List<BlockPos> clearOrder, List<Step> buildOrder, Map<BlockPos, BlockState> target,
+                       int beds) {
         public int totalSteps() {
             return clearOrder.size() + buildOrder.size();
         }
@@ -130,7 +134,11 @@ public final class ConstructionPlans {
                         .thenComparingInt(s -> s.relative().getX()))
                 .toList();
 
-        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target));
+        int beds = (int) target.values().stream()
+                .filter(state -> state.hasProperty(BlockStateProperties.BED_PART)
+                        && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD)
+                .count();
+        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), beds);
     }
 
     // Descobre o próximo passo que AINDA PRECISA ser feito, pulando os que já estão prontos

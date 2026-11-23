@@ -57,6 +57,8 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 ServerLevel level = server.overworld();
                 VillageSavedData villages = VillageSavedData.get(server);
                 Village village = villages.found("Teste", "minecraft:overworld", 0, y, 0);
+                // Sem construção automática (H4.5): o teste controla quais obras existem.
+                villages.setAutoBuild(village, false);
                 SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
                         new BlockPos(2, y, -3), EntitySpawnReason.MOB_SUMMONED, false, false);
                 villages.addResident(village, settler.getUUID());

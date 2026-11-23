@@ -83,9 +83,11 @@ public class VillageSavedData extends SavedData {
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.STRING).optionalFieldOf("resident_kinds", Map.of())
                     .forGetter(Village::residentKinds),
             // Prédios prontos da H4.4 (opcional para mundos salvos antes dela).
-            BUILDING_CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(Village::buildings)
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings)));
+            BUILDING_CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(Village::buildings),
+            // H4.5: a vila constrói sozinha? (ligado por padrão, também nos mundos antigos)
+            Codec.BOOL.optionalFieldOf("auto_build", true).forGetter(Village::autoBuild)
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -214,6 +216,12 @@ public class VillageSavedData extends SavedData {
     // Registra um prédio pronto sem obra (usado pelo /village build, que coloca tudo de uma vez).
     public void addBuilding(Village village, Building building) {
         village.addBuilding(building);
+        setDirty();
+    }
+
+    // Liga/desliga a construção automática da vila (H4.5).
+    public void setAutoBuild(Village village, boolean autoBuild) {
+        village.setAutoBuild(autoBuild);
         setDirty();
     }
 

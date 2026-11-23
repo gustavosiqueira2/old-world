@@ -8,7 +8,9 @@ import com.villagemod.core.construction.Building;
 import com.villagemod.core.economy.ResourceType;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.villagemod.world.ConstructionPlans;
+import com.villagemod.world.VillagePlanner;
 import com.villagemod.world.VillageSavedData;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -32,6 +34,8 @@ import java.util.Optional;
 //   /village build <planta> [posição]    -> TESTE: coloca a planta inteira de uma vez
 //   /village construct <planta> [posição] -> cria uma OBRA: o construtor da vila faz bloco a bloco (H4.2)
 //   /village upgrade [posição]           -> MELHORA o prédio pronto que está na posição (H4.4)
+//   /village autobuild true|false        -> liga/desliga a vila escolher obras sozinha (H4.5)
+//   /village plan                        -> a vila escolhe a próxima obra AGORA (sem esperar 30 s)
 public final class BlueprintCommand {
     private BlueprintCommand() {
     }
@@ -58,6 +62,13 @@ public final class BlueprintCommand {
                                         .executes(context -> construct(context.getSource(),
                                                 IdentifierArgument.getId(context, "blueprint"),
                                                 BlockPosArgument.getLoadedBlockPos(context, "pos"))))))
+                // /village autobuild true|false: na vila onde você está.
+                .then(Commands.literal("autobuild")
+                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(context -> autoBuild(context.getSource(), BoolArgumentType.getBool(context, "enabled")))))
+                // /village plan: a vila onde você está escolhe a próxima obra agora.
+                .then(Commands.literal("plan")
+                        .executes(context -> plan(context.getSource())))
                 // /village upgrade [posição]: melhora o prédio onde você está (ou o da posição).
                 .then(Commands.literal("upgrade")
                         .executes(context -> upgrade(context.getSource(), BlockPos.containing(context.getSource().getPosition())))
@@ -209,6 +220,43 @@ public final class BlueprintCommand {
         source.sendSuccess(() -> Component.translatable("command.villagemod.upgrade.started", village.get().name(),
                 Component.translatable(current.get().nameKey()), Component.translatable(next.get().nameKey())), false);
         return 1;
+    }
+
+    // A vila onde está quem digitou o comando (ou vazio, com o aviso no chat).
+    private static Optional<Village> villageHere(CommandSourceStack source) {
+        BlockPos pos = BlockPos.containing(source.getPosition());
+        Optional<Village> village = VillageSavedData.get(source.getServer())
+                .findContaining(source.getLevel().dimension().identifier().toString(), pos.getX(), pos.getZ());
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.construct.not_in_village"));
+        }
+        return village;
+    }
+
+    private static int autoBuild(CommandSourceStack source, boolean enabled) {
+        Optional<Village> village = villageHere(source);
+        if (village.isEmpty()) {
+            return 0;
+        }
+        VillageSavedData.get(source.getServer()).setAutoBuild(village.get(), enabled);
+        source.sendSuccess(() -> Component.translatable(enabled
+                ? "command.villagemod.autobuild.on" : "command.villagemod.autobuild.off", village.get().name()), false);
+        return 1;
+    }
+
+    // Roda o planejamento da vila agora. Se começou uma obra, o aviso vai para todos no chat;
+    // senão, diz por quê.
+    private static int plan(CommandSourceStack source) {
+        Optional<Village> village = villageHere(source);
+        if (village.isEmpty()) {
+            return 0;
+        }
+        VillagePlanner.Result result = VillagePlanner.plan(source.getServer(), village.get());
+        if (result == VillagePlanner.Result.STARTED) {
+            return 1;
+        }
+        source.sendFailure(Component.translatable("command.villagemod.plan." + result.name().toLowerCase(java.util.Locale.ROOT)));
+        return 0;
     }
 
     // A posição está dentro da área (x e z) do prédio? A altura não importa, assim funciona

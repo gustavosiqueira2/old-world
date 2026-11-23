@@ -43,11 +43,14 @@ public class Village {
     private final Map<UUID, String> residentKinds;
     // Os prédios PRONTOS (H4.4): cada obra terminada vira um prédio; uma melhoria substitui o antigo.
     private final List<Building> buildings;
+    // A vila escolhe e começa obras sozinha (H4.5)? O jogador pode desligar com /village autobuild false.
+    private boolean autoBuild;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
                    List<ConstructionSite> sites, Map<UUID, String> residentKinds,
-                   List<Building> buildings) {
+                   List<Building> buildings, boolean autoBuild) {
+        this.autoBuild = autoBuild;
         this.buildings = new ArrayList<>(buildings);
         this.residentKinds = new HashMap<>(residentKinds);
         this.id = id;
@@ -72,6 +75,14 @@ public class Village {
 
     public void removeSite(ConstructionSite site) {
         sites.remove(site);
+    }
+
+    public boolean autoBuild() {
+        return autoBuild;
+    }
+
+    public void setAutoBuild(boolean autoBuild) {
+        this.autoBuild = autoBuild;
     }
 
     public List<Building> buildings() {

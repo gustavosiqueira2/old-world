@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
+import com.villagemod.core.construction.BuildingCategory;
 import com.villagemod.core.economy.ResourceType;
 import com.villagemod.core.village.BlockCoord;
 import net.minecraft.core.Vec3i;
@@ -30,14 +31,16 @@ import java.util.Optional;
 // editar um JSON de planta e testar sem fechar o jogo (rode o processResources e depois /reload).
 //
 // Formato do JSON:
-//   { "structure": "villagemod:small_house", "level": 1, "y_offset": -1, "cost": { "wood": 40, "stone": 49 },
+//   { "structure": "villagemod:small_house", "level": 1, "y_offset": -1, "category": "house",
+//     "cost": { "wood": 40, "stone": 49 },
 //     "upgrade": { "blueprint": "villagemod:small_house_2", "offset": [0, 0, 0] } }   <- opcional
 public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
     // O que vem do JSON, antes de virar um Blueprint do core.
-    public record BlueprintJson(Identifier structure, int level, int yOffset, Map<String, Integer> cost, Optional<UpgradeJson> upgrade) {
+    public record BlueprintJson(Identifier structure, int level, int yOffset, String category, Map<String, Integer> cost,
+                                Optional<UpgradeJson> upgrade) {
     }
 
     // "upgrade": { "blueprint": "villagemod:test_house_2", "offset": [-5, 0, 0] }
@@ -55,6 +58,8 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             Codec.INT.optionalFieldOf("level", 1).forGetter(BlueprintJson::level),
             // "y_offset": -1 para plantas que incluem o piso (o piso fica no nível do chão). Padrão 0.
             Codec.INT.optionalFieldOf("y_offset", 0).forGetter(BlueprintJson::yOffset),
+            // "category": "house", "work" ou "decoration" (padrão: enfeite).
+            Codec.STRING.optionalFieldOf("category", BuildingCategory.DECORATION.id()).forGetter(BlueprintJson::category),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cost", Map.of()).forGetter(BlueprintJson::cost),
             UPGRADE_CODEC.optionalFieldOf("upgrade").forGetter(BlueprintJson::upgrade)
     ).apply(instance, BlueprintJson::new));
@@ -82,7 +87,12 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             // Converte a melhoria para o formato do core (sem classes do Minecraft).
             Blueprint.Upgrade upgrade = json.upgrade().map(u -> new Blueprint.Upgrade(u.blueprint().toString(),
                     new BlockCoord(u.offset().getX(), u.offset().getY(), u.offset().getZ()))).orElse(null);
-            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), json.yOffset(), cost, upgrade));
+            BuildingCategory category = BuildingCategory.fromId(json.category()).orElseGet(() -> {
+                LOGGER.warn("Blueprint {}: unknown category '{}', using decoration", id, json.category());
+                return BuildingCategory.DECORATION;
+            });
+            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), json.yOffset(),
+                    category, cost, upgrade));
         });
         // Avisa no log se uma melhoria aponta para uma planta que não existe (erro de digitação).
         blueprints.stream().filter(b -> b.upgrade() != null && !loaded.containsKey(Identifier.parse(b.upgrade().blueprintId())))

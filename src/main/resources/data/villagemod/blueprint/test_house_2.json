@@ -1,6 +1,7 @@
 {
   "structure": "villagemod:test_house_2",
   "y_offset": -1,
+  "category": "house",
   "level": 2,
   "cost": {
     "wood": 20,
