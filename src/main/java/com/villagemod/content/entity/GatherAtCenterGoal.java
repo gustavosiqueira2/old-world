@@ -31,7 +31,8 @@ public class GatherAtCenterGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return settler.getVillageCenter() != null && isGatheringTime();
+        // Nunca anda deitado (senão ele "escorrega" pelo chão na pose de dormir).
+        return !settler.isSleeping() && settler.getVillageCenter() != null && isGatheringTime();
     }
 
     @Override

@@ -29,7 +29,7 @@ public class VillageStrollGoal extends Goal {
     @Override
     public boolean canUse() {
         BlockPos center = settler.getVillageCenter();
-        if (center == null) {
+        if (center == null || settler.isSleeping()) { // sem vila, ou deitado: não passeia
             return false; // sem vila: quem passeia é o passeio normal
         }
         // Sorteio: na maioria das checagens, ele continua parado (como as pessoas fazem).

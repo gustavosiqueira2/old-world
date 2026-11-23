@@ -34,7 +34,11 @@ public class SleepInBedGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return isNight() && settler.getBedPos() != null && isBedFree(settler.getBedPos());
+        BlockPos bed = settler.getBedPos();
+        // "isSleepingIn": o mundo foi reaberto com ele JÁ deitado nesta cama. O jogo salva a pose e a
+        // cama ocupada, mas não salva os goals; sem esta checagem, a cama parecia "ocupada" (por ele
+        // mesmo!), o goal não voltava, e outros goals arrastavam ele deitado pelo chão.
+        return isNight() && bed != null && (isBedFree(bed) || isSleepingIn(bed));
     }
 
     @Override
@@ -90,6 +94,11 @@ public class SleepInBedGoal extends Goal {
 
     private boolean isBed(BlockPos pos) {
         return settler.level().getBlockState(pos).getBlock() instanceof AbstractBedBlock;
+    }
+
+    // Ele já está deitado nesta cama?
+    private boolean isSleepingIn(BlockPos bed) {
+        return settler.isSleeping() && settler.getSleepingPos().map(bed::equals).orElse(false);
     }
 
     // A cama existe e ninguém está deitado nela.
