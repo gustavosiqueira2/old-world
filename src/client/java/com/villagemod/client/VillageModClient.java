@@ -23,6 +23,9 @@ public class VillageModClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(SettlerRenderer.LAYER, SettlerRenderer::createLayer);
         EntityRendererRegistry.register(ModEntities.SETTLER, SettlerRenderer::new);
 
+        // Atalhos de teclado (V: abrir o painel da vila onde o jogador está).
+        ModKeyMappings.initialize();
+
         // Modo debug das vilas (/village debug true): recebe as vilas e desenha os limites.
         VillageDebugRenderer.initialize();
 

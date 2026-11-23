@@ -88,6 +88,10 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materials (%s)");
             translations.add("screen.villagemod.village_view.materials_open", "[-] Materials (%s)");
             translations.add("screen.villagemod.village_view.materials_more", "+%s more items");
+            // Atalho de teclado
+            translations.add("key.category.villagemod.main", "Village Mod");
+            translations.add("key.villagemod.open_village_view", "Open village view");
+            translations.add("message.villagemod.not_in_village", "You are not inside any village");
             translations.add("screen.villagemod.village_view.no_builder", "No builder nearby - %s");
             // Estoque da vila (H3.3)
             translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
@@ -190,6 +194,9 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materiais (%s)");
             translations.add("screen.villagemod.village_view.materials_open", "[-] Materiais (%s)");
             translations.add("screen.villagemod.village_view.materials_more", "+%s itens a mais");
+            translations.add("key.category.villagemod.main", "Mod de Vilas");
+            translations.add("key.villagemod.open_village_view", "Abrir painel da vila");
+            translations.add("message.villagemod.not_in_village", "Você não está dentro de nenhuma vila");
             translations.add("screen.villagemod.village_view.no_builder", "Sem construtor por perto - %s");
             translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
             translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");

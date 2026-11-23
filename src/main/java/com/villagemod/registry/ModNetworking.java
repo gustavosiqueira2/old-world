@@ -2,7 +2,9 @@ package com.villagemod.registry;
 
 import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.network.OpenVillageViewPayload;
+import com.villagemod.network.RequestOpenVillageViewPayload;
 import com.villagemod.network.RequestVillageSitesPayload;
+import net.minecraft.network.chat.Component;
 import com.villagemod.network.VillageSitesPayload;
 import com.villagemod.world.ConstructionPlans;
 import com.villagemod.content.entity.SettlerEntity;
@@ -39,6 +41,19 @@ public final class ModNetworking {
         // serverbound = do cliente para o servidor.
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageInventoryPayload.TYPE, RequestVillageInventoryPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageSitesPayload.TYPE, RequestVillageSitesPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestOpenVillageViewPayload.TYPE, RequestOpenVillageViewPayload.STREAM_CODEC);
+
+        // Atalho V: o SERVIDOR procura a vila onde o jogador está. Se achar, manda abrir a visão
+        // (o mesmo pacote do clique no Marco); se não, avisa acima da barra de itens.
+        ServerPlayNetworking.registerGlobalReceiver(RequestOpenVillageViewPayload.TYPE, (payload, context) -> {
+            var player = context.player();
+            String dimension = player.level().dimension().identifier().toString();
+            BlockPos pos = player.blockPosition();
+            VillageSavedData.get(context.server()).findContaining(dimension, pos.getX(), pos.getZ()).ifPresentOrElse(
+                    village -> ServerPlayNetworking.send(player, OpenVillageViewPayload.of(village)),
+                    // sendOverlayMessage: o texto que aparece rapidinho acima da barra de itens.
+                    () -> player.sendOverlayMessage(Component.translatable("message.villagemod.not_in_village")));
+        });
 
         // O que o SERVIDOR faz quando um cliente pede as obras de uma vila: monta a lista com o
         // progresso de cada uma e responde só para quem pediu.
