@@ -5,10 +5,13 @@ import com.villagemod.core.village.Village;
 import com.villagemod.registry.ModEntities;
 import com.villagemod.core.village.VillageNames;
 import com.villagemod.debug.VillageDebug;
+import com.villagemod.network.OpenVillageViewPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import com.villagemod.world.VillageSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
@@ -91,10 +94,10 @@ public class VillageMarkerBlock extends Block {
                 // Pode acontecer com marcos colocados antes da H3.1 (quando as vilas não eram salvas),
                 // ou colocados com comando (/setblock não chama o setPlacedBy).
                 player.sendSystemMessage(Component.translatable("message.villagemod.village_unknown"));
-            } else {
-                String coordinates = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
-                player.sendSystemMessage(Component.translatable("message.villagemod.village_info",
-                        village.get().name(), coordinates));
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                // Pede ao cliente do jogador para abrir a visão isométrica desta vila.
+                // (O servidor não pode mexer na câmera: ela só existe no cliente. Por isso o pacote.)
+                ServerPlayNetworking.send(serverPlayer, OpenVillageViewPayload.of(village.get()));
             }
         }
         // SUCCESS: o clique foi "usado" (o braço balança e o jogo não tenta colocar um bloco ali).

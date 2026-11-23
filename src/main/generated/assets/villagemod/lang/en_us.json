@@ -39,5 +39,6 @@
   "message.villagemod.village_abandoned": "The village of %s has been abandoned",
   "message.villagemod.village_founded": "The village of %s has been founded!",
   "message.villagemod.village_info": "Village of %s, at %s",
-  "message.villagemod.village_unknown": "This marker has no village registered. Break it and place it again to found one."
+  "message.villagemod.village_unknown": "This marker has no village registered. Break it and place it again to found one.",
+  "screen.villagemod.village_view.hint": "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom"
 }

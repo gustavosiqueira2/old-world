@@ -39,5 +39,6 @@
   "message.villagemod.village_abandoned": "A vila de %s foi abandonada",
   "message.villagemod.village_founded": "A vila de %s foi fundada!",
   "message.villagemod.village_info": "Vila de %s, em %s",
-  "message.villagemod.village_unknown": "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma."
+  "message.villagemod.village_unknown": "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma.",
+  "screen.villagemod.village_view.hint": "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom"
 }

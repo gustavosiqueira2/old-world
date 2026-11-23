@@ -2,6 +2,9 @@ package com.villagemod.client;
 
 import com.villagemod.client.debug.VillageDebugRenderer;
 import com.villagemod.client.render.SettlerRenderer;
+import com.villagemod.client.view.IsometricViewScreen;
+import com.villagemod.network.OpenVillageViewPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
@@ -20,5 +23,9 @@ public class VillageModClient implements ClientModInitializer {
 
         // Modo debug das vilas (/village debug true): recebe as vilas e desenha os limites.
         VillageDebugRenderer.initialize();
+
+        // Visão isométrica: quando o servidor manda o pacote (clique no Marco da Vila), abre a tela.
+        ClientPlayNetworking.registerGlobalReceiver(OpenVillageViewPayload.TYPE,
+                (payload, context) -> context.client().setScreenAndShow(new IsometricViewScreen(payload)));
     }
 }
