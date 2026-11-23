@@ -3,13 +3,17 @@ package com.villagemod.content.entity;
 import com.villagemod.content.item.BedAssignerItem;
 import com.villagemod.core.village.SettlerDialogue;
 import com.villagemod.core.village.SettlerKind;
+import com.villagemod.core.village.Village;
+import com.villagemod.world.VillageSavedData;
 import com.villagemod.core.village.SettlerNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -47,13 +51,26 @@ public class SettlerEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> VARIANT =
             SynchedEntityData.defineId(SettlerEntity.class, EntityDataSerializers.INT);
 
-    // Raio (em blocos) em volta da cama em que o morador passeia de dia.
-    private static final int HOME_RADIUS = 16;
+    // Raio (em blocos) em volta da cama em que o morador SEM VILA passeia de dia.
+    private static final int BED_HOME_RADIUS = 16;
+
+    // Valor de villageId que significa "não pertence a nenhuma vila".
+    public static final int NO_VILLAGE = -1;
+
+    // De quantos em quantos ticks ele confere se a vila dele ainda existe (100 ticks = 5 segundos).
+    private static final int VILLAGE_CHECK_INTERVAL = 100;
 
     // A cama deste morador (a cabeceira), ou null se ele ainda não tem cama.
     // Só o servidor usa isto (a IA roda no servidor), então não precisa ser sincronizado.
     @Nullable
     private BlockPos bedPos;
+
+    // A vila deste morador: o id, o centro (posição do marco) e o raio.
+    // O centro e o raio ficam copiados aqui para a IA não precisar procurar a vila a cada passo.
+    private int villageId = NO_VILLAGE;
+    @Nullable
+    private BlockPos villageCenter;
+    private int villageRadius;
 
     public SettlerEntity(EntityType<? extends SettlerEntity> type, Level level) {
         super(type, level);
@@ -64,11 +81,44 @@ public class SettlerEntity extends PathfinderMob {
         return bedPos;
     }
 
-    // Dá uma cama ao morador. A cama vira o centro da "casa" dele: setHomeTo é do próprio jogo
-    // e faz o passeio aleatório escolher destinos só dentro desse raio.
+    public int getVillageId() {
+        return villageId;
+    }
+
+    // Dá uma cama ao morador.
     public void assignBed(BlockPos bed) {
         this.bedPos = bed.immutable();
-        setHomeTo(bed, HOME_RADIUS);
+        updateHome();
+    }
+
+    // Faz o morador pertencer a uma vila.
+    public void joinVillage(Village village) {
+        this.villageId = village.id();
+        this.villageCenter = new BlockPos(village.x(), village.y(), village.z());
+        this.villageRadius = village.radius();
+        updateHome();
+    }
+
+    // O morador fica sem vila (por exemplo, a vila foi abandonada).
+    public void leaveVillage() {
+        this.villageId = NO_VILLAGE;
+        this.villageCenter = null;
+        updateHome();
+    }
+
+    // Decide onde é a "casa" do morador. setHomeTo é do próprio jogo: o passeio aleatório só
+    // escolhe destinos dentro desse raio, e o MoveTowardsRestrictionGoal traz ele de volta se sair.
+    //   com vila -> o centro da vila, com o raio da vila (ele não sai da vila)
+    //   sem vila, com cama -> em volta da cama
+    //   sem nada -> livre
+    private void updateHome() {
+        if (villageCenter != null) {
+            setHomeTo(villageCenter, villageRadius);
+        } else if (bedPos != null) {
+            setHomeTo(bedPos, BED_HOME_RADIUS);
+        } else {
+            clearHome();
+        }
     }
 
     // Atributos: os "números" da entidade. São registrados no ModEntities.
@@ -145,6 +195,9 @@ public class SettlerEntity extends PathfinderMob {
         output.putInt("variant", getVariant());
         // storeNullable: se não tiver cama (null), simplesmente não salva nada.
         output.storeNullable("bed", BlockPos.CODEC, bedPos);
+        output.putInt("village_id", villageId);
+        output.storeNullable("village_center", BlockPos.CODEC, villageCenter);
+        output.putInt("village_radius", villageRadius);
     }
 
     // CARREGAR: lê de volta o que foi salvo acima, quando o mundo abre.
@@ -155,8 +208,41 @@ public class SettlerEntity extends PathfinderMob {
         int variant = input.getIntOr("variant", 0);
         // Garante que o número está dentro do limite (caso o número de texturas diminua um dia).
         this.entityData.set(VARIANT, Math.floorMod(variant, SettlerKind.TEXTURE_VARIANTS));
-        // read devolve um Optional: "talvez tenha valor". ifPresent só roda se a cama foi salva.
-        input.read("bed", BlockPos.CODEC).ifPresent(this::assignBed);
+        // read devolve um Optional: "talvez tenha valor". orElse(null): se não tiver, fica null.
+        this.bedPos = input.read("bed", BlockPos.CODEC).orElse(null);
+        this.villageId = input.getIntOr("village_id", NO_VILLAGE);
+        this.villageCenter = input.read("village_center", BlockPos.CODEC).orElse(null);
+        this.villageRadius = input.getIntOr("village_radius", 0);
+        if (villageId == NO_VILLAGE) {
+            villageCenter = null;
+        }
+        updateHome();
+    }
+
+    // Roda a cada tick (20 vezes por segundo), nos dois lados.
+    @Override
+    public void tick() {
+        super.tick();
+        // De tempos em tempos, no servidor: a minha vila ainda existe? Se o marco foi quebrado
+        // enquanto eu estava longe (num chunk não carregado), é aqui que eu descubro.
+        if (villageId != NO_VILLAGE && tickCount % VILLAGE_CHECK_INTERVAL == 0
+                && level() instanceof ServerLevel serverLevel
+                && VillageSavedData.get(serverLevel.getServer()).findById(villageId).isEmpty()) {
+            leaveVillage();
+        }
+    }
+
+    // Chamado quando o morador morre.
+    @Override
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        if (villageId != NO_VILLAGE && level() instanceof ServerLevel serverLevel) {
+            // Tira ele da lista da vila e avisa os jogadores da dimensão.
+            VillageSavedData.get(serverLevel.getServer()).removeResident(getUUID()).ifPresent(village -> {
+                Component message = Component.translatable("message.villagemod.settler_died", getName(), village.name());
+                serverLevel.players().forEach(player -> player.sendSystemMessage(message));
+            });
+        }
     }
 
     // Goals (objetivos) são a IA do mob. A cada momento ele escolhe o objetivo

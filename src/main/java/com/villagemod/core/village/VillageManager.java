@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 // Guarda e organiza todas as vilas de um mundo. Java puro.
 // Ele não sabe SALVAR nada: quem salva é o VillageSavedData (fora do core), que guarda
@@ -26,9 +27,23 @@ public class VillageManager {
 
     // Cria (funda) uma vila nova com o próximo id livre.
     public Village found(String name, String dimension, int x, int y, int z) {
-        Village village = new Village(nextId++, name, dimension, x, y, z, Village.DEFAULT_RADIUS);
+        Village village = new Village(nextId++, name, dimension, x, y, z, Village.DEFAULT_RADIUS, List.of());
         villages.add(village);
         return village;
+    }
+
+    public Optional<Village> findById(int id) {
+        return villages.stream().filter(v -> v.id() == id).findFirst();
+    }
+
+    // Tira o morador da vila a que ele pertence. Devolve a vila, se ele estava em alguma.
+    public Optional<Village> removeResident(UUID resident) {
+        for (Village village : villages) {
+            if (village.removeResident(resident)) {
+                return Optional.of(village);
+            }
+        }
+        return Optional.empty();
     }
 
     // Procura a vila cujo marco está nesta posição. Optional = "pode não ter".

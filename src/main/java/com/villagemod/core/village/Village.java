@@ -1,5 +1,10 @@
 package com.villagemod.core.village;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
 // Uma vila. Java puro: nada de Fabric nem de Minecraft aqui.
 // Por isso a posição é guardada como números (x, y, z) e a dimensão como texto
 // ("minecraft:overworld"), em vez de usar as classes BlockPos e ResourceKey do jogo.
@@ -15,8 +20,11 @@ public class Village {
     private final int y;
     private final int z;
     private final int radius;
+    // Os moradores, pelo UUID (o identificador único que toda entidade do Minecraft tem).
+    // UUID é uma classe do próprio Java (java.util), então pode ficar no core.
+    private final List<UUID> residents;
 
-    public Village(int id, String name, String dimension, int x, int y, int z, int radius) {
+    public Village(int id, String name, String dimension, int x, int y, int z, int radius, List<UUID> residents) {
         this.id = id;
         this.name = name;
         this.dimension = dimension;
@@ -24,6 +32,7 @@ public class Village {
         this.y = y;
         this.z = z;
         this.radius = radius;
+        this.residents = new ArrayList<>(residents); // cópia: a vila controla a própria lista
     }
 
     public int id() {
@@ -52,6 +61,21 @@ public class Village {
 
     public int radius() {
         return radius;
+    }
+
+    public List<UUID> residents() {
+        return Collections.unmodifiableList(residents);
+    }
+
+    public void addResident(UUID resident) {
+        if (!residents.contains(resident)) {
+            residents.add(resident);
+        }
+    }
+
+    // Devolve true se ele era morador (e foi removido).
+    public boolean removeResident(UUID resident) {
+        return residents.remove(resident);
     }
 
     // O marco desta vila está exatamente nesta posição?

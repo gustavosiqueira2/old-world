@@ -64,7 +64,8 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.village_unknown", "This marker has no village registered. Break it and place it again to found one.");
             translations.add("command.villagemod.village.list.empty", "There are no villages in this world.");
             translations.add("command.villagemod.village.list.header", "Villages (%s):");
-            translations.add("command.villagemod.village.list.entry", "#%s %s - %s at %s, %s, %s (radius %s)");
+            translations.add("command.villagemod.village.list.entry", "#%s %s - %s at %s, %s, %s (radius %s, %s settlers)");
+            translations.add("message.villagemod.settler_died", "%s, a settler of %s, has died.");
             translations.add("command.villagemod.village.debug.on", "Village debug ON: showing village borders.");
             translations.add("command.villagemod.village.debug.off", "Village debug OFF.");
         }
@@ -116,7 +117,8 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.village_unknown", "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma.");
             translations.add("command.villagemod.village.list.empty", "Não há vilas neste mundo.");
             translations.add("command.villagemod.village.list.header", "Vilas (%s):");
-            translations.add("command.villagemod.village.list.entry", "#%s %s - %s em %s, %s, %s (raio %s)");
+            translations.add("command.villagemod.village.list.entry", "#%s %s - %s em %s, %s, %s (raio %s, %s moradores)");
+            translations.add("message.villagemod.settler_died", "%s, morador de %s, morreu.");
             translations.add("command.villagemod.village.debug.on", "Debug de vilas LIGADO: mostrando os limites das vilas.");
             translations.add("command.villagemod.village.debug.off", "Debug de vilas DESLIGADO.");
         }

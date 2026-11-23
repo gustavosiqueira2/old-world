@@ -5,12 +5,14 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageManager;
 import com.villagemod.registry.ModRegistry;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 // Salva as vilas no arquivo do mundo (fica em <mundo>/data/villagemod/villages.dat).
 // É a "ponte" entre o core (Java puro) e o sistema de salvamento do Minecraft.
@@ -30,7 +32,10 @@ public class VillageSavedData extends SavedData {
             Codec.INT.fieldOf("x").forGetter(Village::x),
             Codec.INT.fieldOf("y").forGetter(Village::y),
             Codec.INT.fieldOf("z").forGetter(Village::z),
-            Codec.INT.fieldOf("radius").forGetter(Village::radius)
+            Codec.INT.fieldOf("radius").forGetter(Village::radius),
+            // optionalFieldOf: se o campo não existir no arquivo (vilas salvas antes da H3.2),
+            // usa a lista vazia em vez de dar erro. Assim mundos antigos continuam abrindo.
+            UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents)
     ).apply(instance, Village::new));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
@@ -74,6 +79,23 @@ public class VillageSavedData extends SavedData {
             setDirty();
         }
         return village;
+    }
+
+    public void addResident(Village village, UUID resident) {
+        village.addResident(resident);
+        setDirty();
+    }
+
+    public Optional<Village> removeResident(UUID resident) {
+        Optional<Village> village = manager.removeResident(resident);
+        if (village.isPresent()) {
+            setDirty();
+        }
+        return village;
+    }
+
+    public Optional<Village> findById(int id) {
+        return manager.findById(id);
     }
 
     public Optional<Village> findByMarker(String dimension, int x, int y, int z) {

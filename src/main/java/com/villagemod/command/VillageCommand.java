@@ -59,7 +59,7 @@ public final class VillageCommand {
         for (Village village : villages) {
             source.sendSuccess(() -> Component.translatable("command.villagemod.village.list.entry",
                     village.id(), village.name(), village.dimension(),
-                    village.x(), village.y(), village.z(), village.radius()), false);
+                    village.x(), village.y(), village.z(), village.radius(), village.residents().size()), false);
         }
         return villages.size();
     }

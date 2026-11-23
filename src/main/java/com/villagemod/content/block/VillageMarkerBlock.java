@@ -1,6 +1,8 @@
 package com.villagemod.content.block;
 
+import com.villagemod.content.entity.SettlerEntity;
 import com.villagemod.core.village.Village;
+import com.villagemod.registry.ModEntities;
 import com.villagemod.core.village.VillageNames;
 import com.villagemod.debug.VillageDebug;
 import com.villagemod.world.VillageSavedData;
@@ -8,12 +10,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +29,10 @@ import java.util.concurrent.ThreadLocalRandom;
 // normal e só muda o que queremos: o que acontece ao colocar, clicar e quebrar.
 // As vilas ficam salvas no mundo pelo VillageSavedData (H3.1).
 public class VillageMarkerBlock extends Block {
+
+    // Quantos moradores nascem ao fundar a vila, e a que distância máxima do marco.
+    private static final int FOUNDING_SETTLERS = 3;
+    private static final int SPAWN_SPREAD = 4;
 
     public VillageMarkerBlock(Properties properties) {
         super(properties);
@@ -42,11 +50,35 @@ public class VillageMarkerBlock extends Block {
         }
 
         String name = VillageNames.randomName(ThreadLocalRandom.current());
-        villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
+        Village village = villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
+
+        // Os primeiros moradores chegam junto com a fundação.
+        for (int i = 0; i < FOUNDING_SETTLERS; i++) {
+            spawnResident(serverLevel, village, pos);
+        }
+
         VillageDebug.refresh(serverLevel.getServer()); // atualiza o desenho de quem está com o debug ligado
 
         // Avisa todos os jogadores desta dimensão.
         broadcast(serverLevel, Component.translatable("message.villagemod.village_founded", name));
+    }
+
+    // Faz nascer um morador num lugar aleatório perto do marco, já como morador da vila.
+    private static void spawnResident(ServerLevel level, Village village, BlockPos marker) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int x = marker.getX() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
+        int z = marker.getZ() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
+        // Heightmap: "qual é o primeiro bloco livre de cima para baixo nesta coluna?"
+        // MOTION_BLOCKING_NO_LEAVES ignora folhas, para ele não nascer em cima de uma árvore.
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+
+        // spawn(...) cria a entidade, chama o finalizeSpawn (onde ele sorteia nome e tipo),
+        // roda a nossa função (settler -> joinVillage) e só então coloca ele no mundo.
+        SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
+                new BlockPos(x, y, z), EntitySpawnReason.MOB_SUMMONED, false, false);
+        if (settler != null) {
+            villages(level).addResident(village, settler.getUUID());
+        }
     }
 
     // Chamado quando alguém clica com o botão direito no bloco (sem item especial na mão).
