@@ -1,8 +1,17 @@
 package com.villagemod.content.entity;
 
+import com.villagemod.core.village.SettlerKind;
+import com.villagemod.core.village.SettlerNames;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -12,11 +21,25 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 // O Morador: o NPC do mod.
 // Ele estende PathfinderMob, que é um "mob que sabe calcular caminhos" (pathfinding):
 // anda até um ponto desviando de buracos e paredes. Vacas, aldeões e zumbis também são PathfinderMob.
 public class SettlerEntity extends PathfinderMob {
+
+    // DADOS SINCRONIZADOS: valores que o servidor envia sozinho para o cliente sempre que mudam.
+    // O cliente precisa do tipo e da variante para escolher a textura certa.
+    // (Guardamos o tipo como número: a posição dele no enum SettlerKind.)
+    private static final EntityDataAccessor<Integer> KIND =
+            SynchedEntityData.defineId(SettlerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> VARIANT =
+            SynchedEntityData.defineId(SettlerEntity.class, EntityDataSerializers.INT);
 
     public SettlerEntity(EntityType<? extends SettlerEntity> type, Level level) {
         super(type, level);
@@ -27,6 +50,64 @@ public class SettlerEntity extends PathfinderMob {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0)      // 10 corações, igual ao jogador
                 .add(Attributes.MOVEMENT_SPEED, 0.25); // mesma velocidade de um porco ou vaca
+    }
+
+    // Declara os dados sincronizados e seus valores iniciais.
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(KIND, SettlerKind.MAN.ordinal());
+        builder.define(VARIANT, 0);
+    }
+
+    // Chamado UMA vez, quando o morador nasce (ovo de spawn, comando /summon...).
+    // Não é chamado ao carregar um morador já salvo: aí quem roda é o readAdditionalSaveData.
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                        EntitySpawnReason reason, @Nullable SpawnGroupData groupData) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        SettlerKind kind = SettlerKind.random(random);
+        setKind(kind);
+        this.entityData.set(VARIANT, random.nextInt(SettlerKind.TEXTURE_VARIANTS));
+
+        // O nome usa o "nome personalizado" do Minecraft (o mesmo da etiqueta de nome):
+        // ele já é salvo no mundo e desenhado acima da cabeça, sem código extra.
+        setCustomName(Component.literal(SettlerNames.randomName(kind, random)));
+        setCustomNameVisible(true); // mostra sempre, não só quando você olha para ele
+
+        return super.finalizeSpawn(level, difficulty, reason, groupData);
+    }
+
+    public SettlerKind getKind() {
+        return SettlerKind.values()[this.entityData.get(KIND)];
+    }
+
+    public int getVariant() {
+        return this.entityData.get(VARIANT);
+    }
+
+    private void setKind(SettlerKind kind) {
+        this.entityData.set(KIND, kind.ordinal());
+        // SCALE é um atributo do jogo que aumenta ou diminui o mob inteiro (desenho e colisão).
+        this.getAttribute(Attributes.SCALE).setBaseValue(kind.scale());
+    }
+
+    // SALVAR: escreve os dados do morador no arquivo do mundo.
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putString("kind", getKind().id());
+        output.putInt("variant", getVariant());
+    }
+
+    // CARREGAR: lê de volta o que foi salvo acima, quando o mundo abre.
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        setKind(SettlerKind.fromId(input.getStringOr("kind", SettlerKind.MAN.id())));
+        int variant = input.getIntOr("variant", 0);
+        // Garante que o número está dentro do limite (caso o número de texturas diminua um dia).
+        this.entityData.set(VARIANT, Math.floorMod(variant, SettlerKind.TEXTURE_VARIANTS));
     }
 
     // Goals (objetivos) são a IA do mob. A cada momento ele escolhe o objetivo

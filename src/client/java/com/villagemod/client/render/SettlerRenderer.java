@@ -1,6 +1,7 @@
 package com.villagemod.client.render;
 
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.core.village.SettlerKind;
 import com.villagemod.registry.ModRegistry;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -8,18 +9,32 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 // Desenha o Morador na tela. Só existe no cliente (o servidor não desenha nada).
 // HumanoidMobRenderer já sabe desenhar um corpo humano: cabeça, tronco, braços e pernas,
 // com animação de andar e de olhar. Nós só dizemos qual modelo e qual textura usar.
-public class SettlerRenderer extends HumanoidMobRenderer<SettlerEntity, HumanoidRenderState, HumanoidModel<HumanoidRenderState>> {
+public class SettlerRenderer extends HumanoidMobRenderer<SettlerEntity, SettlerRenderState, HumanoidModel<SettlerRenderState>> {
 
     // "Camada de modelo": o nome pelo qual o jogo encontra o formato 3D do morador.
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(ModRegistry.id("settler"), "main");
 
-    private static final Identifier TEXTURE = ModRegistry.id("textures/entity/settler.png");
+    // Todas as texturas, montadas uma vez só: textures/entity/settler/<tipo>_<número>.png
+    // Exemplo: TEXTURES.get(WOMAN)[1] = "textures/entity/settler/woman_2.png"
+    private static final Map<SettlerKind, Identifier[]> TEXTURES = new EnumMap<>(SettlerKind.class);
+
+    static {
+        for (SettlerKind kind : SettlerKind.values()) {
+            Identifier[] variants = new Identifier[SettlerKind.TEXTURE_VARIANTS];
+            for (int i = 0; i < variants.length; i++) {
+                variants[i] = ModRegistry.id("textures/entity/settler/" + kind.id() + "_" + (i + 1) + ".png");
+            }
+            TEXTURES.put(kind, variants);
+        }
+    }
 
     public SettlerRenderer(EntityRendererProvider.Context context) {
         // 0.5f = tamanho da sombra no chão.
@@ -32,14 +47,22 @@ public class SettlerRenderer extends HumanoidMobRenderer<SettlerEntity, Humanoid
     }
 
     // "Render state": uma cópia dos dados da entidade que o desenho precisa (posição, pose...).
-    // O jogo copia os dados para cá a cada quadro e depois desenha a partir da cópia.
     @Override
-    public HumanoidRenderState createRenderState() {
-        return new HumanoidRenderState();
+    public SettlerRenderState createRenderState() {
+        return new SettlerRenderState();
+    }
+
+    // A cada quadro, o jogo copia os dados da entidade para o render state.
+    // Aqui copiamos também o tipo e a variante (que chegaram do servidor pelos dados sincronizados).
+    @Override
+    public void extractRenderState(SettlerEntity settler, SettlerRenderState state, float partialTick) {
+        super.extractRenderState(settler, state, partialTick);
+        state.kind = settler.getKind();
+        state.variant = settler.getVariant();
     }
 
     @Override
-    public Identifier getTextureLocation(HumanoidRenderState state) {
-        return TEXTURE;
+    public Identifier getTextureLocation(SettlerRenderState state) {
+        return TEXTURES.get(state.kind)[state.variant];
     }
 }
