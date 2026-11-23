@@ -19,5 +19,6 @@ public class ModBlockLootProvider extends FabricBlockLootSubProvider {
         // igual aos blocos comuns do jogo.
         dropSelf(ModBlocks.RUBY_BLOCK);
         dropSelf(ModBlocks.RUBY_BRICKS);
+        dropSelf(ModBlocks.VILLAGE_MARKER);
     }
 }

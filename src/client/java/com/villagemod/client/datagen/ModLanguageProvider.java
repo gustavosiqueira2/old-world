@@ -29,6 +29,12 @@ public final class ModLanguageProvider {
             translations.add(ModItems.COPPER_COIN, "Copper Coin");
             translations.add(ModItems.SILVER_COIN, "Silver Coin");
             translations.add(ModItems.GOLD_COIN, "Gold Coin");
+            translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
+            // %s é trocado pelo valor que o código passa (o nome da vila, as coordenadas).
+            translations.add("message.villagemod.village_founded", "The village of %s has been founded!");
+            translations.add("message.villagemod.village_info", "Village of %s, at %s");
+            translations.add("message.villagemod.village_abandoned", "The village of %s has been abandoned");
+            translations.add("message.villagemod.village_unknown", "This marker no longer remembers its village (village data is not saved yet)");
         }
     }
 
@@ -46,6 +52,11 @@ public final class ModLanguageProvider {
             translations.add(ModItems.COPPER_COIN, "Moeda de Cobre");
             translations.add(ModItems.SILVER_COIN, "Moeda de Prata");
             translations.add(ModItems.GOLD_COIN, "Moeda de Ouro");
+            translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
+            translations.add("message.villagemod.village_founded", "A vila de %s foi fundada!");
+            translations.add("message.villagemod.village_info", "Vila de %s, em %s");
+            translations.add("message.villagemod.village_abandoned", "A vila de %s foi abandonada");
+            translations.add("message.villagemod.village_unknown", "Este marco não lembra mais da vila (os dados da vila ainda não são salvos)");
         }
     }
 }

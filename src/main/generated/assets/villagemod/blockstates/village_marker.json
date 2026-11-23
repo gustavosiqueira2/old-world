@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "villagemod:block/village_marker"
+    }
+  }
+}

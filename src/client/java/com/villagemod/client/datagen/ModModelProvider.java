@@ -21,6 +21,7 @@ public class ModModelProvider extends FabricModelProvider {
         // Isso também cria o item do bloco, então não precisa fazer nada em generateItemModels.
         blocks.createTrivialCube(ModBlocks.RUBY_BLOCK);
         blocks.createTrivialCube(ModBlocks.RUBY_BRICKS);
+        blocks.createTrivialCube(ModBlocks.VILLAGE_MARKER);
     }
 
     @Override

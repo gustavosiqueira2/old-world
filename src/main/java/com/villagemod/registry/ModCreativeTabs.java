@@ -27,6 +27,7 @@ public final class ModCreativeTabs {
                 .displayItems((context, output) -> {
                     output.accept(ModBlocks.RUBY_BLOCK);
                     output.accept(ModBlocks.RUBY_BRICKS);
+                    output.accept(ModBlocks.VILLAGE_MARKER);
                     output.accept(ModItems.COPPER_COIN);
                     output.accept(ModItems.SILVER_COIN);
                     output.accept(ModItems.GOLD_COIN);

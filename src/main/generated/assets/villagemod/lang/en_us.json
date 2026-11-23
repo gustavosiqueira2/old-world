@@ -1,8 +1,13 @@
 {
   "block.villagemod.ruby_block": "Ruby Block",
   "block.villagemod.ruby_bricks": "Ruby Bricks",
+  "block.villagemod.village_marker": "Village Marker",
   "item.villagemod.copper_coin": "Copper Coin",
   "item.villagemod.gold_coin": "Gold Coin",
   "item.villagemod.silver_coin": "Silver Coin",
-  "itemGroup.villagemod.main": "Village Mod"
+  "itemGroup.villagemod.main": "Village Mod",
+  "message.villagemod.village_abandoned": "The village of %s has been abandoned",
+  "message.villagemod.village_founded": "The village of %s has been founded!",
+  "message.villagemod.village_info": "Village of %s, at %s",
+  "message.villagemod.village_unknown": "This marker no longer remembers its village (village data is not saved yet)"
 }

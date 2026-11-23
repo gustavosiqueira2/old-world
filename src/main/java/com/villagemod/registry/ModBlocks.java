@@ -1,5 +1,6 @@
 package com.villagemod.registry;
 
+import com.villagemod.content.block.VillageMarkerBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -25,6 +26,15 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_RED)
                     .strength(2.0f, 6.0f)
                     .sound(SoundType.STONE));
+
+    // Marco da Vila: funda uma vila ao ser colocado. Tem classe própria (VillageMarkerBlock),
+    // por isso usa a versão do registerBlock que recebe a "fábrica" VillageMarkerBlock::new.
+    public static final VillageMarkerBlock VILLAGE_MARKER = ModRegistry.registerBlock("village_marker",
+            VillageMarkerBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.WOOD));
 
     // Chamado pelo VillageMod. Ele não precisa fazer nada: só de chamar este método,
     // o Java carrega a classe e roda os campos static acima, que registram os blocos.

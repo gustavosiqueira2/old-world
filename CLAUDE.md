@@ -29,7 +29,8 @@ Este arquivo foi escrito pelo Claude no chat do claude.ai, onde o projeto foi pl
 
 ## Objetivo imediato
 
-- Épico 0 feito. **H1.1 feita**: moedas `copper_coin`, `silver_coin`, `gold_coin` ("Moeda de Cobre/Prata/Ouro"; o usuário preferiu nomes padrão por enquanto), troco 9 <-> 1 gerado pelo `ModRecipeProvider` (ids `<resultado>_from_<ingrediente>`). Próxima: **H1.2 Marco da Vila**.
+- Épico 0 feito. **H1.1 feita**: moedas `copper_coin`, `silver_coin`, `gold_coin` ("Moeda de Cobre/Prata/Ouro"; o usuário preferiu nomes padrão por enquanto), troco 9 <-> 1 gerado pelo `ModRecipeProvider` (ids `<resultado>_from_<ingrediente>`).
+- **H1.2 feita**: `village_marker` ("Marco da Vila"), classe `content/block/VillageMarkerBlock` (eventos `setPlacedBy`, `useWithoutItem`, `affectNeighborsAfterRemoval`; no 26.3 blocos não precisam de `codec()`). Nome sorteado por `core/village/VillageNames` e guardado só num `Map<GlobalPos,String>` em memória (some ao sair; salvar é a H3.1). `ModRegistry.registerBlock` tem versão com fábrica (`VillageMarkerBlock::new`). Próxima: **H2.1 O morador existe**.
 - No 26.3, `RecipeProvider.buildRecipes()` é `public` (o Fabric alarga o acesso): sobrescrever como `protected` não compila.
 
 ## Visão de longo prazo (só para contexto, NÃO implementar agora)

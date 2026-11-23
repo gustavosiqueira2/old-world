@@ -1,8 +1,13 @@
 {
   "block.villagemod.ruby_block": "Bloco de Rubi",
   "block.villagemod.ruby_bricks": "Tijolos de Rubi",
+  "block.villagemod.village_marker": "Marco da Vila",
   "item.villagemod.copper_coin": "Moeda de Cobre",
   "item.villagemod.gold_coin": "Moeda de Ouro",
   "item.villagemod.silver_coin": "Moeda de Prata",
-  "itemGroup.villagemod.main": "Mod de Vilas"
+  "itemGroup.villagemod.main": "Mod de Vilas",
+  "message.villagemod.village_abandoned": "A vila de %s foi abandonada",
+  "message.villagemod.village_founded": "A vila de %s foi fundada!",
+  "message.villagemod.village_info": "Vila de %s, em %s",
+  "message.villagemod.village_unknown": "Este marco não lembra mais da vila (os dados da vila ainda não são salvos)"
 }

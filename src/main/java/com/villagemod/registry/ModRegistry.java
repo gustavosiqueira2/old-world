@@ -26,12 +26,20 @@ public final class ModRegistry {
         return Identifier.fromNamespaceAndPath(VillageMod.MOD_ID, name);
     }
 
-    // Registra um bloco E o item dele (o que fica no inventário) de uma vez.
+    // Registra um bloco simples (sem comportamento próprio) E o item dele de uma vez.
     public static Block registerBlock(String name, BlockBehaviour.Properties properties) {
+        return registerBlock(name, Block::new, properties);
+    }
+
+    // Versão para blocos com classe própria, por exemplo:
+    //   registerBlock("village_marker", VillageMarkerBlock::new, propriedades)
+    // "VillageMarkerBlock::new" é uma "fábrica": diz ao método COMO criar o bloco.
+    public static <T extends Block> T registerBlock(String name, Function<BlockBehaviour.Properties, T> factory,
+                                                    BlockBehaviour.Properties properties) {
         ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(name));
 
         // As Properties precisam saber o próprio id (setId), senão o jogo dá erro ao iniciar.
-        Block block = Registry.register(BuiltInRegistries.BLOCK, blockKey, new Block(properties.setId(blockKey)));
+        T block = Registry.register(BuiltInRegistries.BLOCK, blockKey, factory.apply(properties.setId(blockKey)));
 
         // useBlockDescriptionPrefix(): o item usa o nome do bloco ("block.villagemod.ruby_block").
         registerItem(name, new Item.Properties().useBlockDescriptionPrefix(),
