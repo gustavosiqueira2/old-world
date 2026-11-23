@@ -1,12 +1,18 @@
 package com.villagemod.registry;
 
+import net.minecraft.world.item.Item;
+
 // Todos os itens do mod (que não são blocos) ficam listados aqui.
-// Ainda está vazio: as moedas da H1.1 vão entrar aqui, por exemplo:
-//   public static final Item COPPER_COIN = ModRegistry.registerItem("copper_coin", new Item.Properties());
 // Os itens dos blocos são criados automaticamente pelo ModRegistry.registerBlock.
 public final class ModItems {
     private ModItems() {
     }
+
+    // Moedas, em três valores. 9 de um valor = 1 do valor acima (receitas no ModRecipeProvider).
+    // Item.Properties() sem nada extra: pilha de até 64, como a maioria dos itens.
+    public static final Item COPPER_COIN = ModRegistry.registerItem("copper_coin", new Item.Properties());
+    public static final Item SILVER_COIN = ModRegistry.registerItem("silver_coin", new Item.Properties());
+    public static final Item GOLD_COIN = ModRegistry.registerItem("gold_coin", new Item.Properties());
 
     // Mesmo truque do ModBlocks: chamar este método faz a classe carregar e registrar os itens.
     public static void initialize() {

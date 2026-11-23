@@ -1,5 +1,8 @@
 {
   "block.villagemod.ruby_block": "Ruby Block",
   "block.villagemod.ruby_bricks": "Ruby Bricks",
+  "item.villagemod.copper_coin": "Copper Coin",
+  "item.villagemod.gold_coin": "Gold Coin",
+  "item.villagemod.silver_coin": "Silver Coin",
   "itemGroup.villagemod.main": "Village Mod"
 }

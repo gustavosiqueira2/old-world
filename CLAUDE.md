@@ -29,7 +29,8 @@ Este arquivo foi escrito pelo Claude no chat do claude.ai, onde o projeto foi pl
 
 ## Objetivo imediato
 
-- Épico 0 feito. Seguir as histórias do plano em ordem. Próxima: **H1.1 Moedas**.
+- Épico 0 feito. **H1.1 feita**: moedas `copper_coin`, `silver_coin`, `gold_coin` ("Moeda de Cobre/Prata/Ouro"; o usuário preferiu nomes padrão por enquanto), troco 9 <-> 1 gerado pelo `ModRecipeProvider` (ids `<resultado>_from_<ingrediente>`). Próxima: **H1.2 Marco da Vila**.
+- No 26.3, `RecipeProvider.buildRecipes()` é `public` (o Fabric alarga o acesso): sobrescrever como `protected` não compila.
 
 ## Visão de longo prazo (só para contexto, NÃO implementar agora)
 

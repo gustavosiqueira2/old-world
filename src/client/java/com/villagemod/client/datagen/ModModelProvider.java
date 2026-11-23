@@ -1,10 +1,12 @@
 package com.villagemod.client.datagen;
 
 import com.villagemod.registry.ModBlocks;
+import com.villagemod.registry.ModItems;
 import net.fabricmc.fabric.api.client.datagen.v1.provider.FabricModelProvider;
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
+import net.minecraft.client.data.models.model.ModelTemplates;
 
 // Gera os arquivos visuais: blockstate, modelo do bloco e client item (o modelo do item no inventário).
 public class ModModelProvider extends FabricModelProvider {
@@ -23,6 +25,10 @@ public class ModModelProvider extends FabricModelProvider {
 
     @Override
     public void generateItemModels(ItemModelGenerators items) {
-        // Itens que não são blocos (as moedas da H1.1, por exemplo) entram aqui.
+        // Itens que não são blocos. FLAT_ITEM = item "chato", desenhado como uma figura 2D
+        // (igual a diamante, carvão etc.). A textura usada é textures/item/<nome do item>.png.
+        items.generateFlatItem(ModItems.COPPER_COIN, ModelTemplates.FLAT_ITEM);
+        items.generateFlatItem(ModItems.SILVER_COIN, ModelTemplates.FLAT_ITEM);
+        items.generateFlatItem(ModItems.GOLD_COIN, ModelTemplates.FLAT_ITEM);
     }
 }

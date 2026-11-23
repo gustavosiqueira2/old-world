@@ -17,5 +17,6 @@ public class VillageModDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(ModLanguageProvider.English::new);    // en_us.json
         pack.addProvider(ModLanguageProvider.Portuguese::new); // pt_br.json
         pack.addProvider(ModBlockLootProvider::new);     // o que cada bloco dropa
+        pack.addProvider(ModRecipeProvider::new);        // receitas da mesa de trabalho
     }
 }

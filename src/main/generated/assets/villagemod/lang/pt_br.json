@@ -1,5 +1,8 @@
 {
   "block.villagemod.ruby_block": "Bloco de Rubi",
   "block.villagemod.ruby_bricks": "Tijolos de Rubi",
+  "item.villagemod.copper_coin": "Moeda de Cobre",
+  "item.villagemod.gold_coin": "Moeda de Ouro",
+  "item.villagemod.silver_coin": "Moeda de Prata",
   "itemGroup.villagemod.main": "Mod de Vilas"
 }
