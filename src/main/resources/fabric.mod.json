@@ -13,6 +13,12 @@
 		"client": ["com.villagemod.client.VillageModClient"],
 		"fabric-datagen": ["com.villagemod.client.datagen.VillageModDataGenerator"]
 	},
+	"mixins": [
+		{
+			"config": "villagemod.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

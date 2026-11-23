@@ -1,5 +1,6 @@
 package com.villagemod.client.view;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.villagemod.network.OpenVillageViewPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -10,33 +11,42 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
 import org.jspecify.annotations.Nullable;
-import com.mojang.blaze3d.platform.InputConstants;
 
-// Visão isométrica da vila: a câmera sai do jogador e mostra a vila de longe, de cima, na diagonal.
+// Visão isométrica da vila, estilo jogo de estratégia (RTS): a câmera sai do jogador e mostra
+// a vila de longe, de cima, na diagonal, com uma "lente teleobjetiva" (FOV bem fechado).
 //
 // Como funciona:
 //  - O Minecraft desenha o mundo a partir da "entidade câmera" (normalmente, o próprio jogador).
 //    Criamos uma entidade invisível (Marker), só no cliente, e colocamos a câmera nela.
+//  - O FOV é trocado pelo mixin client/mixin/CameraMixin enquanto esta tela está aberta.
+//    FOV fechado + câmera longe = imagem "comprimida", quase sem perspectiva, como nos RTS clássicos.
 //  - Isto é uma TELA (Screen): enquanto ela está aberta, o teclado e o mouse não mexem o jogador.
-//    Ao fechar (ESC), a câmera volta para o jogador.
-//
-// Observação: isométrico "de verdade" não tem perspectiva (projeção ortográfica). Fazer isso
-// exigiria mexer no código interno de renderização (mixin), então usamos o ÂNGULO isométrico
-// clássico, de longe, que dá o mesmo visual de "maquete".
+//    Ao fechar (ESC), a câmera e o FOV voltam ao normal.
 public class IsometricViewScreen extends Screen {
 
-    // Ângulo: 45° de lado (yaw) e 45° para baixo (pitch), como nos jogos isométricos de estratégia.
+    // Ângulo: 45° de lado (yaw) e 45° para baixo (pitch).
     private static final float PITCH = 45.0f;
-    // Margem em volta da vila no enquadramento inicial: 1.15 = 15% a mais que o raio.
-    private static final double FRAME_MARGIN = 1.15;
+    // FOV desejado (em graus). Quanto menor, mais "flat" a imagem (e mais longe a câmera precisa ficar).
+    private static final double TARGET_FOV = 20.0;
+    private static final double MAX_FOV = 70.0;
+    // A câmera não pode ficar mais longe que esta fração da distância de renderização,
+    // senão a vila começa a sumir na névoa. Se passar, o FOV abre um pouco (veja chooseFov).
+    private static final double MAX_DISTANCE_FRACTION = 0.6;
+    // Margem em volta da vila no enquadramento inicial: 1.1 = 10% a mais que o raio.
+    private static final double FRAME_MARGIN = 1.1;
     // Zoom é um MULTIPLICADOR em cima da distância calculada: 1.0 = a vila inteira na tela.
     private static final double MIN_ZOOM = 0.3;
-    private static final double MAX_ZOOM = 3.0;
+    private static final double MAX_ZOOM = 1.5;
     private static final double ZOOM_STEP = 0.1;
+
+    // A tela de visão aberta agora (ou null). O CameraMixin pergunta isto a cada quadro.
+    @Nullable
+    private static IsometricViewScreen active;
 
     private final OpenVillageViewPayload village;
     private float yaw = 45.0f;       // de que lado a câmera olha (gira de 90 em 90 com as setas)
     private double zoom = 1.0;
+    private double fov = TARGET_FOV;
 
     // O que precisamos guardar para devolver tudo como estava ao sair.
     @Nullable
@@ -50,6 +60,15 @@ public class IsometricViewScreen extends Screen {
         this.village = village;
     }
 
+    @Nullable
+    public static IsometricViewScreen active() {
+        return active;
+    }
+
+    public float fov() {
+        return (float) fov;
+    }
+
     // Chamado ao abrir a tela (e de novo se a janela mudar de tamanho).
     @Override
     protected void init() {
@@ -57,23 +76,21 @@ public class IsometricViewScreen extends Screen {
         if (client.level == null) {
             return;
         }
-        if (camera != null) {
-            // Já está ativa: foi só a janela que mudou de tamanho. Recalcula o enquadramento,
-            // porque o formato da janela (largura x altura) entra na conta.
-            updateCamera();
-            return;
-        }
-        // A "câmera": um Marker, entidade invisível do próprio jogo, que NÃO é adicionada ao mundo.
-        // Ela só existe aqui no cliente, como um ponto com posição e direção.
-        camera = new Marker(EntityTypes.MARKER, client.level);
-        previousCamera = client.getCameraEntity();
-        client.setCameraEntity(camera);
+        if (camera == null) {
+            // A "câmera": um Marker, entidade invisível do próprio jogo, que NÃO é adicionada ao mundo.
+            camera = new Marker(EntityTypes.MARKER, client.level);
+            previousCamera = client.getCameraEntity();
+            client.setCameraEntity(camera);
 
-        // Esconde o HUD (barra de itens, corações...), igual a apertar F1.
-        hudWasHidden = client.gui.hud.isHidden();
-        if (!hudWasHidden) {
-            client.gui.hud.toggle();
+            // Esconde o HUD (barra de itens, corações...), igual a apertar F1.
+            hudWasHidden = client.gui.hud.isHidden();
+            if (!hudWasHidden) {
+                client.gui.hud.toggle();
+            }
+            active = this;
         }
+        // Na abertura e a cada mudança de tamanho da janela: escolhe o FOV e reposiciona.
+        fov = chooseFov();
         updateCamera();
     }
 
@@ -82,7 +99,7 @@ public class IsometricViewScreen extends Screen {
         if (camera == null) {
             return;
         }
-        double distance = frameDistance() * zoom;
+        double distance = frameDistance(fov) * zoom;
         double yawRad = Math.toRadians(yaw);
         double pitchRad = Math.toRadians(PITCH);
 
@@ -100,25 +117,40 @@ public class IsometricViewScreen extends Screen {
         camera.setOldPosAndRot();
     }
 
-    // A que distância a câmera precisa ficar para a vila inteira (+ margem) caber na tela?
+    // Escolhe o FOV: o mais fechado possível (TARGET_FOV), desde que a câmera não precise ficar
+    // além do limite da distância de renderização. Se precisar, abre o FOV de grau em grau.
+    private double chooseFov() {
+        Minecraft client = Minecraft.getInstance();
+        double maxDistance = client.options.getEffectiveRenderDistance() * 16 * MAX_DISTANCE_FRACTION;
+        for (double candidate = TARGET_FOV; candidate < MAX_FOV; candidate += 1.0) {
+            if (frameDistance(candidate) <= maxDistance) {
+                return candidate;
+            }
+        }
+        return MAX_FOV;
+    }
+
+    // A que distância a câmera precisa ficar para a vila inteira (+ margem) caber na tela,
+    // com um FOV (vertical, em graus) igual a "fovDegrees"?
     //
-    // A ideia: imagine uma bola de raio R em volta do marco (R = raio da vila + margem).
-    // A câmera enxerga um "cone" com meia-abertura de A graus. A bola cabe no cone quando
-    //     distância = R / sen(A)
-    // A tela é mais larga que alta, então o cone é mais estreito na vertical: usamos o
-    // MENOR dos dois ângulos (vertical ou horizontal), para caber nas duas direções.
-    private double frameDistance() {
+    // Vista de cima a 45°, o círculo da vila vira uma ELIPSE na tela:
+    //   - na horizontal ela continua com o raio inteiro (R);
+    //   - na vertical ela fica "achatada": R x sen(45°), cerca de 70% de R.
+    // Cada metade da tela enxerga até tan(meia-abertura) x distância. Então:
+    //   cabe na largura quando distância >= R / tan(meia-abertura horizontal)
+    //   cabe na altura  quando distância >= R x sen(pitch) / tan(meia-abertura vertical)
+    // e usamos a maior das duas (tem que caber nas duas direções).
+    private double frameDistance(double fovDegrees) {
         Minecraft client = Minecraft.getInstance();
         double radius = Math.max(village.radius(), 8) * FRAME_MARGIN;
 
-        // FOV do jogador (configuração "Campo de visão"): é a abertura VERTICAL, em graus.
-        double halfVertical = Math.toRadians(client.options.fov().get() / 2.0);
-        // Abertura horizontal: depende do formato da janela (largura / altura).
+        double halfVertical = Math.toRadians(fovDegrees / 2.0);
         double aspect = (double) client.getWindow().getWidth() / Math.max(1, client.getWindow().getHeight());
         double halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect);
 
-        double halfAngle = Math.min(halfVertical, halfHorizontal);
-        return radius / Math.sin(halfAngle);
+        double fitWidth = radius / Math.tan(halfHorizontal);
+        double fitHeight = radius * Math.sin(Math.toRadians(PITCH)) / Math.tan(halfVertical);
+        return Math.max(fitWidth, fitHeight);
     }
 
     // Setas esquerda/direita: gira a vista 90°.
@@ -169,6 +201,9 @@ public class IsometricViewScreen extends Screen {
     @Override
     public void removed() {
         Minecraft client = Minecraft.getInstance();
+        if (active == this) {
+            active = null; // o mixin para de trocar o FOV
+        }
         if (camera != null) {
             client.setCameraEntity(previousCamera != null ? previousCamera : client.player);
             camera = null;
