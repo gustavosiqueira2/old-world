@@ -85,6 +85,16 @@ public class SettlerEntity extends PathfinderMob {
         return villageId;
     }
 
+    // Centro da vila (o marco), ou null se ele não tem vila.
+    @Nullable
+    public BlockPos getVillageCenter() {
+        return villageCenter;
+    }
+
+    public int getVillageRadius() {
+        return villageRadius;
+    }
+
     // Dá uma cama ao morador.
     public void assignBed(BlockPos bed) {
         this.bedPos = bed.immutable();
@@ -252,10 +262,19 @@ public class SettlerEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));                       // nada para não se afogar
         this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));                  // corre quando apanha (acorda se estiver dormindo)
         this.goalSelector.addGoal(2, new SleepInBedGoal(this));                  // à noite: vai para a cama e dorme
-        this.goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 1.0)); // se estiver longe de casa, volta
-        this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0)); // passeia (perto de casa, se tiver)
-        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0f)); // olha para jogadores a até 8 blocos
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));            // olha em volta quando está parado
+        this.goalSelector.addGoal(3, new GatherAtCenterGoal(this));              // fim da tarde: reunião no centro da vila
+        this.goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1.0)); // se estiver longe de casa, volta
+        this.goalSelector.addGoal(5, new VillageStrollGoal(this));               // com vila: passeia DENTRO do raio
+        // Sem vila: o passeio normal do Minecraft. A classe "anônima" (o { ... } depois do new)
+        // muda só o canUse, para este passeio nunca rodar em quem tem vila.
+        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0) {
+            @Override
+            public boolean canUse() {
+                return getVillageCenter() == null && super.canUse();
+            }
+        });
+        this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0f)); // olha para jogadores a até 8 blocos
+        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));            // olha em volta quando está parado
     }
 
     // Mobs comuns "somem" (despawn) quando o jogador vai para longe, para o mundo não lotar.
