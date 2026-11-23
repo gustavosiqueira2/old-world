@@ -1,0 +1,54 @@
+package com.villagemod.registry;
+
+import com.villagemod.VillageMod;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+import java.util.function.Function;
+
+// Métodos de ajuda para registrar coisas no jogo.
+// Antes, cada bloco precisava de ~15 linhas (id, chave do bloco, chave do item, bloco, item).
+// Agora é uma linha só: ModRegistry.registerBlock("nome", propriedades).
+public final class ModRegistry {
+    private ModRegistry() {
+        // Classe só com métodos static: ninguém precisa criar um "new ModRegistry()".
+    }
+
+    // Cria um id do mod: id("ruby_block") vira "villagemod:ruby_block".
+    public static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(VillageMod.MOD_ID, name);
+    }
+
+    // Registra um bloco E o item dele (o que fica no inventário) de uma vez.
+    public static Block registerBlock(String name, BlockBehaviour.Properties properties) {
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(name));
+
+        // As Properties precisam saber o próprio id (setId), senão o jogo dá erro ao iniciar.
+        Block block = Registry.register(BuiltInRegistries.BLOCK, blockKey, new Block(properties.setId(blockKey)));
+
+        // useBlockDescriptionPrefix(): o item usa o nome do bloco ("block.villagemod.ruby_block").
+        registerItem(name, new Item.Properties().useBlockDescriptionPrefix(),
+                itemProperties -> new BlockItem(block, itemProperties));
+        return block;
+    }
+
+    // Registra um item comum (sem bloco). Vai ser usado nas moedas (H1.1).
+    public static Item registerItem(String name, Item.Properties properties) {
+        return registerItem(name, properties, Item::new);
+    }
+
+    // Versão que recebe uma "fábrica": uma função que cria o item a partir das Properties.
+    // Serve para itens de classes diferentes (BlockItem, e no futuro itens com classe própria).
+    public static Item registerItem(String name, Item.Properties properties,
+                                    Function<Item.Properties, Item> factory) {
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, itemKey, factory.apply(properties.setId(itemKey)));
+    }
+}

@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "villagemod",
+	"version": "${version}",
+	"name": "Village Mod",
+	"description": "Vilas de NPCs que crescem e constroem sozinhas.",
+	"authors": ["Gustavo"],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/villagemod/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.villagemod.VillageMod"],
+		"client": ["com.villagemod.client.VillageModClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
