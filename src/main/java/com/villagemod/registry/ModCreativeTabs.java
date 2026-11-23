@@ -31,6 +31,7 @@ public final class ModCreativeTabs {
                     output.accept(ModItems.COPPER_COIN);
                     output.accept(ModItems.SILVER_COIN);
                     output.accept(ModItems.GOLD_COIN);
+                    output.accept(ModItems.SETTLER_SPAWN_EGG);
                 })
                 .build());
     }

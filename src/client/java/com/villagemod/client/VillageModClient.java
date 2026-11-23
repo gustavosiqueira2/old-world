@@ -1,6 +1,10 @@
 package com.villagemod.client;
 
+import com.villagemod.client.render.SettlerRenderer;
+import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 
 // Código que só roda no cliente (o jogo com tela), nunca no servidor dedicado.
 // Aqui vão entrar telas (GUI), renderizadores de entidade e outras coisas visuais.
@@ -9,6 +13,8 @@ import net.fabricmc.api.ClientModInitializer;
 public class VillageModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        // Ainda vazio. O primeiro uso será o renderizador do morador (H2.1).
+        // Morador: primeiro o formato 3D (camada de modelo), depois quem desenha (renderizador).
+        ModelLayerRegistry.registerModelLayer(SettlerRenderer.LAYER, SettlerRenderer::createLayer);
+        EntityRendererRegistry.register(ModEntities.SETTLER, SettlerRenderer::new);
     }
 }

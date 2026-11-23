@@ -1,6 +1,7 @@
 package com.villagemod.registry;
 
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
 
 // Todos os itens do mod (que não são blocos) ficam listados aqui.
 // Os itens dos blocos são criados automaticamente pelo ModRegistry.registerBlock.
@@ -13,6 +14,11 @@ public final class ModItems {
     public static final Item COPPER_COIN = ModRegistry.registerItem("copper_coin", new Item.Properties());
     public static final Item SILVER_COIN = ModRegistry.registerItem("silver_coin", new Item.Properties());
     public static final Item GOLD_COIN = ModRegistry.registerItem("gold_coin", new Item.Properties());
+
+    // Ovo de spawn do Morador. spawnEgg(...) diz qual entidade o ovo cria.
+    // SpawnEggItem::new é a classe de item do jogo que sabe "chocar" a entidade ao ser usada.
+    public static final Item SETTLER_SPAWN_EGG = ModRegistry.registerItem("settler_spawn_egg",
+            new Item.Properties().spawnEgg(ModEntities.SETTLER), SpawnEggItem::new);
 
     // Mesmo truque do ModBlocks: chamar este método faz a classe carregar e registrar os itens.
     public static void initialize() {

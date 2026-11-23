@@ -31,5 +31,6 @@ public class ModModelProvider extends FabricModelProvider {
         items.generateFlatItem(ModItems.COPPER_COIN, ModelTemplates.FLAT_ITEM);
         items.generateFlatItem(ModItems.SILVER_COIN, ModelTemplates.FLAT_ITEM);
         items.generateFlatItem(ModItems.GOLD_COIN, ModelTemplates.FLAT_ITEM);
+        items.generateFlatItem(ModItems.SETTLER_SPAWN_EGG, ModelTemplates.FLAT_ITEM);
     }
 }

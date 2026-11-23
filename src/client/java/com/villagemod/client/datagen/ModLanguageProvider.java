@@ -2,6 +2,7 @@ package com.villagemod.client.datagen;
 
 import com.villagemod.registry.ModBlocks;
 import com.villagemod.registry.ModCreativeTabs;
+import com.villagemod.registry.ModEntities;
 import com.villagemod.registry.ModItems;
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricLanguageProvider;
@@ -30,6 +31,8 @@ public final class ModLanguageProvider {
             translations.add(ModItems.SILVER_COIN, "Silver Coin");
             translations.add(ModItems.GOLD_COIN, "Gold Coin");
             translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
+            translations.add(ModEntities.SETTLER, "Settler");
+            translations.add(ModItems.SETTLER_SPAWN_EGG, "Settler Spawn Egg");
             // %s é trocado pelo valor que o código passa (o nome da vila, as coordenadas).
             translations.add("message.villagemod.village_founded", "The village of %s has been founded!");
             translations.add("message.villagemod.village_info", "Village of %s, at %s");
@@ -53,6 +56,8 @@ public final class ModLanguageProvider {
             translations.add(ModItems.SILVER_COIN, "Moeda de Prata");
             translations.add(ModItems.GOLD_COIN, "Moeda de Ouro");
             translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
+            translations.add(ModEntities.SETTLER, "Morador");
+            translations.add(ModItems.SETTLER_SPAWN_EGG, "Ovo Gerador de Morador");
             translations.add("message.villagemod.village_founded", "A vila de %s foi fundada!");
             translations.add("message.villagemod.village_info", "Vila de %s, em %s");
             translations.add("message.villagemod.village_abandoned", "A vila de %s foi abandonada");

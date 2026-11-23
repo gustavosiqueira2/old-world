@@ -2,6 +2,7 @@ package com.villagemod;
 
 import com.villagemod.registry.ModBlocks;
 import com.villagemod.registry.ModCreativeTabs;
+import com.villagemod.registry.ModEntities;
 import com.villagemod.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
 
@@ -14,8 +15,10 @@ public class VillageMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        // A ordem importa: a aba do criativo usa os blocos e itens, então eles vêm antes.
+        // A ordem importa: o ovo de spawn (item) usa a entidade, e a aba do criativo usa
+        // os blocos e itens, então cada um vem antes de quem depende dele.
         ModBlocks.initialize();
+        ModEntities.initialize();
         ModItems.initialize();
         ModCreativeTabs.initialize();
     }

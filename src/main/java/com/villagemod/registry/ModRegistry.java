@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -47,7 +49,13 @@ public final class ModRegistry {
         return block;
     }
 
-    // Registra um item comum (sem bloco). Vai ser usado nas moedas (H1.1).
+    // Registra um tipo de entidade (mob). O Builder já vem configurado de quem chama (ModEntities).
+    public static <T extends Entity> EntityType<T> registerEntity(String name, EntityType.Builder<T> builder) {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+    }
+
+    // Registra um item comum (sem bloco), como as moedas.
     public static Item registerItem(String name, Item.Properties properties) {
         return registerItem(name, properties, Item::new);
     }
