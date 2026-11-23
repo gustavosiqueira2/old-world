@@ -2,20 +2,24 @@ package com.villagemod.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.villagemod.core.economy.ResourceType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.villagemod.core.village.Village;
 import com.villagemod.debug.VillageDebug;
 import com.villagemod.world.VillageSavedData;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
+import java.util.Optional;
 
 // O comando /village. Os comandos do Minecraft usam a biblioteca "Brigadier":
 // você monta uma árvore de palavras (literal) e diz o que roda (executes) no fim de cada caminho.
-// Por enquanto: /village list  e  /village debug true|false
+// Por enquanto: /village list, /village info [id] e /village debug true|false
 public final class VillageCommand {
     private VillageCommand() {
     }
@@ -24,12 +28,50 @@ public final class VillageCommand {
         dispatcher.register(Commands.literal("village")
                 .then(Commands.literal("list")
                         .executes(context -> list(context.getSource())))
+                // /village info       -> a vila onde você está
+                // /village info <id>  -> a vila com esse número (o # do /village list)
+                .then(Commands.literal("info")
+                        .executes(context -> infoHere(context.getSource()))
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1))
+                                .executes(context -> infoById(context.getSource(),
+                                        IntegerArgumentType.getInteger(context, "id")))))
                 // /village debug true|false  ("argument" = uma parte que o jogador digita;
                 // BoolArgumentType aceita só true ou false e já sugere os dois no TAB)
                 .then(Commands.literal("debug")
                         .then(Commands.argument("enabled", BoolArgumentType.bool())
                                 .executes(context -> debug(context.getSource(),
                                         BoolArgumentType.getBool(context, "enabled"))))));
+    }
+
+    private static int infoHere(CommandSourceStack source) {
+        BlockPos pos = BlockPos.containing(source.getPosition());
+        String dimension = source.getLevel().dimension().identifier().toString();
+        Optional<Village> village = VillageSavedData.get(source.getServer()).findContaining(dimension, pos.getX(), pos.getZ());
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.village.info.not_in_village"));
+            return 0;
+        }
+        return info(source, village.get());
+    }
+
+    private static int infoById(CommandSourceStack source, int id) {
+        Optional<Village> village = VillageSavedData.get(source.getServer()).findById(id);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("command.villagemod.village.info.not_found", id));
+            return 0;
+        }
+        return info(source, village.get());
+    }
+
+    // Mostra os dados de uma vila: nome, moradores, baús e o estoque de cada recurso.
+    private static int info(CommandSourceStack source, Village village) {
+        source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.header",
+                village.id(), village.name(), village.residents().size(), village.chests().size()), false);
+        for (ResourceType type : ResourceType.values()) {
+            source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.resource",
+                    Component.translatable("resource.villagemod." + type.id()), village.stock().get(type)), false);
+        }
+        return 1;
     }
 
     // Liga ou desliga o desenho dos limites das vilas para quem digitou o comando.

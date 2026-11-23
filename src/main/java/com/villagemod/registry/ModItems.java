@@ -1,6 +1,7 @@
 package com.villagemod.registry;
 
 import com.villagemod.content.item.BedAssignerItem;
+import com.villagemod.content.item.ChestMarkerItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 
@@ -25,6 +26,10 @@ public final class ModItems {
     // porque cada um guarda uma cama diferente dentro dele.
     public static final Item BED_ASSIGNER = ModRegistry.registerItem("bed_assigner",
             new Item.Properties().stacksTo(1), BedAssignerItem::new);
+
+    // Item de teste: marca baús como "baú da vila" (H3.3).
+    public static final Item CHEST_MARKER = ModRegistry.registerItem("chest_marker",
+            new Item.Properties().stacksTo(1), ChestMarkerItem::new);
 
     // Mesmo truque do ModBlocks: chamar este método faz a classe carregar e registrar os itens.
     public static void initialize() {

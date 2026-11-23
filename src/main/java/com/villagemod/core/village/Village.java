@@ -1,5 +1,7 @@
 package com.villagemod.core.village;
 
+import com.villagemod.core.economy.ResourceStock;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,8 +25,12 @@ public class Village {
     // Os moradores, pelo UUID (o identificador único que toda entidade do Minecraft tem).
     // UUID é uma classe do próprio Java (java.util), então pode ficar no core.
     private final List<UUID> residents;
+    // Os baús da vila (na mesma dimensão do marco) e o estoque de recursos.
+    private final List<BlockCoord> chests;
+    private final ResourceStock stock;
 
-    public Village(int id, String name, String dimension, int x, int y, int z, int radius, List<UUID> residents) {
+    public Village(int id, String name, String dimension, int x, int y, int z, int radius,
+                   List<UUID> residents, List<BlockCoord> chests, ResourceStock stock) {
         this.id = id;
         this.name = name;
         this.dimension = dimension;
@@ -33,6 +39,37 @@ public class Village {
         this.z = z;
         this.radius = radius;
         this.residents = new ArrayList<>(residents); // cópia: a vila controla a própria lista
+        this.chests = new ArrayList<>(chests);
+        this.stock = stock;
+    }
+
+    public List<BlockCoord> chests() {
+        return Collections.unmodifiableList(chests);
+    }
+
+    // Liga ou desliga um baú. Devolve true se agora ele É um baú da vila.
+    public boolean toggleChest(BlockCoord chest) {
+        if (chests.remove(chest)) {
+            return false;
+        }
+        chests.add(chest);
+        return true;
+    }
+
+    public void removeChest(BlockCoord chest) {
+        chests.remove(chest);
+    }
+
+    public ResourceStock stock() {
+        return stock;
+    }
+
+    // A posição está dentro do raio da vila? Conta só a distância na horizontal (x e z),
+    // como o círculo do modo debug: a altura não importa.
+    public boolean contains(String dimension, int x, int z) {
+        long dx = x - this.x;
+        long dz = z - this.z;
+        return this.dimension.equals(dimension) && dx * dx + dz * dz <= (long) radius * radius;
     }
 
     public int id() {

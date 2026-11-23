@@ -8,6 +8,7 @@ import com.villagemod.registry.ModDataComponents;
 import com.villagemod.registry.ModEntities;
 import com.villagemod.registry.ModItems;
 import com.villagemod.registry.ModNetworking;
+import com.villagemod.world.VillageChestCollector;
 import net.fabricmc.api.ModInitializer;
 
 // Classe principal do mod. O Fabric chama onInitialize() quando o jogo carrega
@@ -29,5 +30,6 @@ public class VillageMod implements ModInitializer {
         ModCommands.initialize();
         ModNetworking.initialize();
         VillageDebug.initialize(); // modo debug: registra o pacote de rede
+        VillageChestCollector.initialize(); // baús da vila: recolhe os itens para o estoque
     }
 }

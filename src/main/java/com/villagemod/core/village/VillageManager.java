@@ -1,7 +1,10 @@
 package com.villagemod.core.village;
 
+import com.villagemod.core.economy.ResourceStock;
+
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,9 +30,21 @@ public class VillageManager {
 
     // Cria (funda) uma vila nova com o próximo id livre.
     public Village found(String name, String dimension, int x, int y, int z) {
-        Village village = new Village(nextId++, name, dimension, x, y, z, Village.DEFAULT_RADIUS, List.of());
+        Village village = new Village(nextId++, name, dimension, x, y, z, Village.DEFAULT_RADIUS,
+                List.of(), List.of(), new ResourceStock());
         villages.add(village);
         return village;
+    }
+
+    // A vila que contém esta posição. Se duas vilas se sobrepõem, fica a de centro mais próximo.
+    public Optional<Village> findContaining(String dimension, int x, int z) {
+        return villages.stream()
+                .filter(v -> v.contains(dimension, x, z))
+                .min(Comparator.comparingLong(v -> {
+                    long dx = x - v.x();
+                    long dz = z - v.z();
+                    return dx * dx + dz * dz;
+                }));
     }
 
     public Optional<Village> findById(int id) {

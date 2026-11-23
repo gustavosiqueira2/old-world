@@ -33,6 +33,7 @@ public final class ModCreativeTabs {
                     output.accept(ModItems.GOLD_COIN);
                     output.accept(ModItems.SETTLER_SPAWN_EGG);
                     output.accept(ModItems.BED_ASSIGNER);
+                    output.accept(ModItems.CHEST_MARKER);
                 })
                 .build());
     }

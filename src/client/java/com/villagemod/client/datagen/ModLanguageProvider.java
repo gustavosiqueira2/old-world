@@ -69,6 +69,18 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.village.debug.on", "Village debug ON: showing village borders.");
             translations.add("command.villagemod.village.debug.off", "Village debug OFF.");
             translations.add("screen.villagemod.village_view.hint", "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom");
+            // Estoque da vila (H3.3)
+            translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
+            translations.add("message.villagemod.chest_marked", "This chest now belongs to %s. Resources put in it go to the village stock.");
+            translations.add("message.villagemod.chest_unmarked", "This chest no longer belongs to %s.");
+            translations.add("message.villagemod.chest_outside_village", "This chest is not inside any village.");
+            translations.add("command.villagemod.village.info.header", "#%s %s - %s settlers, %s chests. Stock:");
+            translations.add("command.villagemod.village.info.resource", "  %s: %s");
+            translations.add("command.villagemod.village.info.not_in_village", "You are not inside a village. Use /village info <id>.");
+            translations.add("command.villagemod.village.info.not_found", "There is no village #%s.");
+            translations.add("resource.villagemod.wood", "Wood");
+            translations.add("resource.villagemod.stone", "Stone");
+            translations.add("resource.villagemod.food", "Food");
         }
     }
 
@@ -123,6 +135,17 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.village.debug.on", "Debug de vilas LIGADO: mostrando os limites das vilas.");
             translations.add("command.villagemod.village.debug.off", "Debug de vilas DESLIGADO.");
             translations.add("screen.villagemod.village_view.hint", "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom");
+            translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
+            translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. Recursos colocados nele vão para o estoque da vila.");
+            translations.add("message.villagemod.chest_unmarked", "Este baú não é mais de %s.");
+            translations.add("message.villagemod.chest_outside_village", "Este baú não está dentro de nenhuma vila.");
+            translations.add("command.villagemod.village.info.header", "#%s %s - %s moradores, %s baús. Estoque:");
+            translations.add("command.villagemod.village.info.resource", "  %s: %s");
+            translations.add("command.villagemod.village.info.not_in_village", "Você não está dentro de uma vila. Use /village info <id>.");
+            translations.add("command.villagemod.village.info.not_found", "Não existe a vila #%s.");
+            translations.add("resource.villagemod.wood", "Madeira");
+            translations.add("resource.villagemod.stone", "Pedra");
+            translations.add("resource.villagemod.food", "Comida");
         }
     }
 }

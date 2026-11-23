@@ -2,6 +2,9 @@ package com.villagemod.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.villagemod.core.economy.ResourceStock;
+import com.villagemod.core.economy.ResourceType;
+import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageManager;
 import com.villagemod.registry.ModRegistry;
@@ -25,6 +28,17 @@ public class VillageSavedData extends SavedData {
     // CODEC: a "receita" de como transformar uma Village em dados salvos e vice-versa.
     // Cada fieldOf("nome") vira um campo no arquivo; forGetter diz de onde ler o valor ao salvar;
     // apply(..., Village::new) diz como montar a Village de volta ao carregar.
+    // Uma posição de baú: {x: 1, y: 64, z: -3}.
+    private static final Codec<BlockCoord> COORD_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("x").forGetter(BlockCoord::x),
+            Codec.INT.fieldOf("y").forGetter(BlockCoord::y),
+            Codec.INT.fieldOf("z").forGetter(BlockCoord::z)
+    ).apply(instance, BlockCoord::new));
+
+    // O estoque: {wood: 12, stone: 30}. xmap converte entre o Map salvo e o ResourceStock do core.
+    private static final Codec<ResourceStock> STOCK_CODEC = Codec.unboundedMap(Codec.STRING, Codec.INT)
+            .xmap(ResourceStock::fromMap, ResourceStock::toMap);
+
     private static final Codec<Village> VILLAGE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Village::id),
             Codec.STRING.fieldOf("name").forGetter(Village::name),
@@ -35,8 +49,12 @@ public class VillageSavedData extends SavedData {
             Codec.INT.fieldOf("radius").forGetter(Village::radius),
             // optionalFieldOf: se o campo não existir no arquivo (vilas salvas antes da H3.2),
             // usa a lista vazia em vez de dar erro. Assim mundos antigos continuam abrindo.
-            UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents)
-    ).apply(instance, Village::new));
+            UUIDUtil.CODEC.listOf().optionalFieldOf("residents", List.of()).forGetter(Village::residents),
+            // Campos da H3.3, também opcionais para os mundos salvos antes dela.
+            COORD_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests),
+            STOCK_CODEC.optionalFieldOf("stock").forGetter(village -> Optional.of(village.stock()))
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, stock) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, stock.orElseGet(ResourceStock::new))));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -96,6 +114,27 @@ public class VillageSavedData extends SavedData {
 
     public Optional<Village> findById(int id) {
         return manager.findById(id);
+    }
+
+    public Optional<Village> findContaining(String dimension, int x, int z) {
+        return manager.findContaining(dimension, x, z);
+    }
+
+    // Liga/desliga um baú da vila. Devolve true se agora ele é baú da vila.
+    public boolean toggleChest(Village village, BlockCoord chest) {
+        boolean marked = village.toggleChest(chest);
+        setDirty();
+        return marked;
+    }
+
+    public void removeChest(Village village, BlockCoord chest) {
+        village.removeChest(chest);
+        setDirty();
+    }
+
+    public void addResource(Village village, ResourceType type, int amount) {
+        village.stock().add(type, amount);
+        setDirty();
     }
 
     public Optional<Village> findByMarker(String dimension, int x, int y, int z) {
