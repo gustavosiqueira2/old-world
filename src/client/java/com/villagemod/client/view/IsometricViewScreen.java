@@ -244,6 +244,16 @@ public class IsometricViewScreen extends Screen {
     // O que é desenhado por cima do mundo: o nome da vila e as dicas de controle.
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // A borda branca do botão é o destaque de "foco" (botão selecionado). Usamos ela como sinal
+        // de "inventário aberto": antes de desenhar, o foco do botão segue o estado da janela.
+        // (Sem isto, depois de um clique o botão ficava em foco para sempre, mesmo com a janela fechada.)
+        if (inventoryButton != null) {
+            if (inventoryOpen) {
+                setFocused(inventoryButton);
+            } else if (getFocused() == inventoryButton) {
+                setFocused(null);
+            }
+        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
         graphics.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
         graphics.centeredText(font, Component.translatable("screen.villagemod.village_view.hint"), width / 2, height - 20, 0xFFCCCCCC);
