@@ -25,16 +25,18 @@ import com.mojang.blaze3d.platform.InputConstants;
 // clássico, de longe, que dá o mesmo visual de "maquete".
 public class IsometricViewScreen extends Screen {
 
-    // Ângulo isométrico: 45° de lado e ~35° para baixo (o ângulo dos jogos isométricos clássicos).
-    private static final float PITCH = 35.264f;
-    // Distância da câmera até o marco, em "raios da vila". 2.0 = o dobro do raio.
-    private static final double DEFAULT_ZOOM = 2.0;
-    private static final double MIN_ZOOM = 0.6;
-    private static final double MAX_ZOOM = 4.0;
+    // Ângulo: 45° de lado (yaw) e 45° para baixo (pitch), como nos jogos isométricos de estratégia.
+    private static final float PITCH = 45.0f;
+    // Margem em volta da vila no enquadramento inicial: 1.15 = 15% a mais que o raio.
+    private static final double FRAME_MARGIN = 1.15;
+    // Zoom é um MULTIPLICADOR em cima da distância calculada: 1.0 = a vila inteira na tela.
+    private static final double MIN_ZOOM = 0.3;
+    private static final double MAX_ZOOM = 3.0;
+    private static final double ZOOM_STEP = 0.1;
 
     private final OpenVillageViewPayload village;
     private float yaw = 45.0f;       // de que lado a câmera olha (gira de 90 em 90 com as setas)
-    private double zoom = DEFAULT_ZOOM;
+    private double zoom = 1.0;
 
     // O que precisamos guardar para devolver tudo como estava ao sair.
     @Nullable
@@ -52,8 +54,14 @@ public class IsometricViewScreen extends Screen {
     @Override
     protected void init() {
         Minecraft client = Minecraft.getInstance();
-        if (camera != null || client.level == null) {
-            return; // já está ativa (foi só a janela que mudou de tamanho)
+        if (client.level == null) {
+            return;
+        }
+        if (camera != null) {
+            // Já está ativa: foi só a janela que mudou de tamanho. Recalcula o enquadramento,
+            // porque o formato da janela (largura x altura) entra na conta.
+            updateCamera();
+            return;
         }
         // A "câmera": um Marker, entidade invisível do próprio jogo, que NÃO é adicionada ao mundo.
         // Ela só existe aqui no cliente, como um ponto com posição e direção.
@@ -74,7 +82,7 @@ public class IsometricViewScreen extends Screen {
         if (camera == null) {
             return;
         }
-        double distance = Math.max(village.radius(), 8) * zoom;
+        double distance = frameDistance() * zoom;
         double yawRad = Math.toRadians(yaw);
         double pitchRad = Math.toRadians(PITCH);
 
@@ -90,6 +98,27 @@ public class IsometricViewScreen extends Screen {
         camera.snapTo(targetX - dirX * distance, targetY - dirY * distance, targetZ - dirZ * distance, yaw, PITCH);
         // Sem isto, o jogo "desliza" a câmera da posição antiga até a nova (interpolação).
         camera.setOldPosAndRot();
+    }
+
+    // A que distância a câmera precisa ficar para a vila inteira (+ margem) caber na tela?
+    //
+    // A ideia: imagine uma bola de raio R em volta do marco (R = raio da vila + margem).
+    // A câmera enxerga um "cone" com meia-abertura de A graus. A bola cabe no cone quando
+    //     distância = R / sen(A)
+    // A tela é mais larga que alta, então o cone é mais estreito na vertical: usamos o
+    // MENOR dos dois ângulos (vertical ou horizontal), para caber nas duas direções.
+    private double frameDistance() {
+        Minecraft client = Minecraft.getInstance();
+        double radius = Math.max(village.radius(), 8) * FRAME_MARGIN;
+
+        // FOV do jogador (configuração "Campo de visão"): é a abertura VERTICAL, em graus.
+        double halfVertical = Math.toRadians(client.options.fov().get() / 2.0);
+        // Abertura horizontal: depende do formato da janela (largura / altura).
+        double aspect = (double) client.getWindow().getWidth() / Math.max(1, client.getWindow().getHeight());
+        double halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect);
+
+        double halfAngle = Math.min(halfVertical, halfHorizontal);
+        return radius / Math.sin(halfAngle);
     }
 
     // Setas esquerda/direita: gira a vista 90°.
@@ -111,7 +140,8 @@ public class IsometricViewScreen extends Screen {
     // Roda do mouse: aproxima ou afasta.
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        zoom = Math.clamp(zoom - scrollY * 0.2, MIN_ZOOM, MAX_ZOOM);
+        // Rodar para frente (scrollY positivo) aproxima: diminui o multiplicador de distância.
+        zoom = Math.clamp(zoom - scrollY * ZOOM_STEP, MIN_ZOOM, MAX_ZOOM);
         updateCamera();
         return true;
     }
