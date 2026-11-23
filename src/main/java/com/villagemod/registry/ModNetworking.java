@@ -13,6 +13,7 @@ import com.villagemod.world.VillageChests;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -20,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import com.villagemod.network.RequestVillageInventoryPayload;
 import com.villagemod.network.VillageInventoryPayload;
 import com.villagemod.world.VillageChestScanner;
@@ -57,8 +59,16 @@ public final class ModNetworking {
 
         // O que o SERVIDOR faz quando um cliente pede as obras de uma vila: monta a lista com o
         // progresso de cada uma e responde só para quem pediu.
-        ServerPlayNetworking.registerGlobalReceiver(RequestVillageSitesPayload.TYPE, (payload, context) ->
-                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
+        ServerPlayNetworking.registerGlobalReceiver(RequestVillageSitesPayload.TYPE, (payload, context) -> {
+            Optional<Village> found = resolveVillage(context.player(), payload.villageId());
+            if (found.isEmpty()) {
+                // Pediu "a vila onde estou" e não está em nenhuma: avisa, para o painel do HUD sumir.
+                if (payload.villageId() == RequestVillageSitesPayload.CURRENT) {
+                    ServerPlayNetworking.send(context.player(), VillageSitesPayload.none());
+                }
+                return;
+            }
+            found.ifPresent(village -> {
                     List<VillageSitesPayload.SiteInfo> sites = new ArrayList<>();
                     for (ConstructionSite site : village.sites()) {
                         var plan = ConstructionPlans.get(context.server(), site.blueprintId());
@@ -77,17 +87,36 @@ public final class ModNetworking {
                     Map<String, Integer> missing = village.sites().isEmpty() ? Map.of() : village.sites().get(0).missing();
                     List<VillageSitesPayload.MaterialInfo> materials = village.sites().isEmpty() ? List.of()
                             : materials(context.player().level(), village, village.sites().get(0), builder);
-                    ServerPlayNetworking.send(context.player(),
-                            new VillageSitesPayload(village.id(), name, kind, variant, status, missing, materials, sites));
-                }));
+                    ServerPlayNetworking.send(context.player(), new VillageSitesPayload(
+                            village.id(), village.name(), name, kind, variant, status, missing, materials, sites));
+                });
+        });
 
         // O que o SERVIDOR faz quando um cliente pede o inventário de uma vila:
         // lê os baús agora e responde só para quem pediu.
-        ServerPlayNetworking.registerGlobalReceiver(RequestVillageInventoryPayload.TYPE, (payload, context) ->
-                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
-                    VillageChestScanner.scan(context.server(), village);
-                    ServerPlayNetworking.send(context.player(), new VillageInventoryPayload(village.id(), village.totalItems()));
-                }));
+        ServerPlayNetworking.registerGlobalReceiver(RequestVillageInventoryPayload.TYPE, (payload, context) -> {
+            Optional<Village> found = resolveVillage(context.player(), payload.villageId());
+            if (found.isEmpty()) {
+                if (payload.villageId() == RequestVillageInventoryPayload.CURRENT) {
+                    ServerPlayNetworking.send(context.player(), new VillageInventoryPayload(-1, "", Map.of()));
+                }
+                return;
+            }
+            Village village = found.get();
+            VillageChestScanner.scan(context.server(), village);
+            ServerPlayNetworking.send(context.player(),
+                    new VillageInventoryPayload(village.id(), village.name(), village.totalItems()));
+        });
+    }
+
+    // Qual vila o pedido quer: um id específico, ou (id = -1) a vila onde o jogador está agora.
+    private static Optional<Village> resolveVillage(ServerPlayer player, int villageId) {
+        VillageSavedData villages = VillageSavedData.get(player.level().getServer());
+        if (villageId >= 0) {
+            return villages.findById(villageId);
+        }
+        BlockPos pos = player.blockPosition();
+        return villages.findContaining(player.level().dimension().identifier().toString(), pos.getX(), pos.getZ());
     }
 
     // TODOS os materiais que a obra ainda vai gastar, e quanto a vila tem de cada um

@@ -11,12 +11,14 @@ import java.util.Map;
 
 // PACOTE DE REDE (servidor -> cliente): o inventário de uma vila (tudo o que tem nos baús, somado).
 // items: {"minecraft:oak_log": 40, ...}, já em ordem (o item com mais unidades primeiro).
-public record VillageInventoryPayload(int villageId, Map<String, Integer> items) implements CustomPacketPayload {
+// villageId = -1 quando o cliente pediu "a vila onde estou" e o jogador não está em nenhuma.
+public record VillageInventoryPayload(int villageId, String villageName, Map<String, Integer> items) implements CustomPacketPayload {
 
     public static final Type<VillageInventoryPayload> TYPE = new Type<>(ModRegistry.id("village_inventory"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VillageInventoryPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, VillageInventoryPayload::villageId,
+            ByteBufCodecs.INT, VillageInventoryPayload::villageId,
+            ByteBufCodecs.STRING_UTF8, VillageInventoryPayload::villageName,
             // LinkedHashMap mantém a ordem dos itens depois de passar pela rede.
             ByteBufCodecs.map(LinkedHashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), VillageInventoryPayload::items,
             VillageInventoryPayload::new);

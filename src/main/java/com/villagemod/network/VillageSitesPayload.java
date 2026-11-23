@@ -17,7 +17,8 @@ import java.util.Map;
 //   missing               -> o que falta nos baús para continuar: {"minecraft:oak_planks": 20}
 //   materials             -> TODOS os materiais que a obra atual ainda vai gastar, e quanto a vila tem de cada
 //   sites                 -> as obras, em ordem: a primeira é a que está em andamento, as outras estão na fila
-public record VillageSitesPayload(int villageId, String builderName, String builderKind, int builderVariant,
+// (villageId = -1 quando o cliente pediu "a vila onde estou" e o jogador não está em nenhuma.)
+public record VillageSitesPayload(int villageId, String villageName, String builderName, String builderKind, int builderVariant,
                                   String status, Map<String, Integer> missing, List<MaterialInfo> materials,
                                   List<SiteInfo> sites)
         implements CustomPacketPayload {
@@ -68,8 +69,14 @@ public record VillageSitesPayload(int villageId, String builderName, String buil
 
     public static final Type<VillageSitesPayload> TYPE = new Type<>(ModRegistry.id("village_sites"));
 
+    // Resposta "você não está em nenhuma vila".
+    public static VillageSitesPayload none() {
+        return new VillageSitesPayload(-1, "", "", "", 0, "", Map.of(), List.of(), List.of());
+    }
+
     public static final StreamCodec<RegistryFriendlyByteBuf, VillageSitesPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, VillageSitesPayload::villageId,
+            ByteBufCodecs.INT, VillageSitesPayload::villageId,
+            ByteBufCodecs.STRING_UTF8, VillageSitesPayload::villageName,
             ByteBufCodecs.STRING_UTF8, VillageSitesPayload::builderName,
             ByteBufCodecs.STRING_UTF8, VillageSitesPayload::builderKind,
             ByteBufCodecs.VAR_INT, VillageSitesPayload::builderVariant,

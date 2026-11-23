@@ -77,7 +77,7 @@ public class IsometricViewScreen extends Screen {
     public IsometricViewScreen(OpenVillageViewPayload village) {
         super(Component.literal(village.name()));
         this.village = village;
-        VillagePanels.showVillage(village.villageId());
+        VillagePanels.showVillage(village.villageId(), village.name());
     }
 
     @Nullable

@@ -39,7 +39,7 @@ public class VillageModClient implements ClientModInitializer {
         // é da vila certa, porque o jogador pode ter trocado de vila antes da resposta chegar).
         VillagePanels.initialize();
         ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE,
-                (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.items()));
+                (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.villageName(), payload.items()));
         ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE,
                 (payload, context) -> VillagePanels.receiveSites(payload));
     }

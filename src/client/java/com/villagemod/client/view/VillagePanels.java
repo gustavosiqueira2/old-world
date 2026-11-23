@@ -61,9 +61,14 @@ public final class VillagePanels {
     private static final int REFRESH_TICKS = 20;
 
     // ---- Estado ----
-    // De qual vila são os painéis (-1 = nenhuma).
+    // De qual vila são os dados mostrados (-1 = nenhuma) e o nome dela (aparece no título dos painéis).
+    //  - Na visão isométrica: a vila da visão.
+    //  - Fora dela: a vila onde o jogador ESTÁ (o servidor diz qual é a cada segundo). Fora de
+    //    todas as vilas, fica -1 e os painéis fixados somem; ao entrar em outra vila, mostram a nova.
     private static int villageId = -1;
+    private static String villageName = "";
     // Aberto = aparece na visão isométrica. Fixado = aparece também fora dela, no HUD.
+    // O pino é uma preferência do TIPO de painel (vale para qualquer vila), não de uma vila só.
     private static boolean inventoryOpen;
     private static boolean inventoryPinned;
     private static boolean sitesOpen;
@@ -91,20 +96,25 @@ public final class VillagePanels {
             extract(graphics, client.font, graphics.guiWidth(), graphics.guiHeight(), false, -1, -1);
         });
 
-        // A cada tick: se algum painel está visível (na visão ou fixado), pede dados novos.
+        // A cada segundo: se algum painel está visível (na visão ou fixado), pede dados novos.
+        //  - Na visão: os dados da vila da visão.
+        //  - Fora dela: os dados da vila ONDE O JOGADOR ESTÁ (id CURRENT = -1); o servidor
+        //    descobre qual é pela posição dele e responde (ou responde "nenhuma").
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean inView = client.gui.screen() instanceof IsometricViewScreen;
+            boolean inView = isViewOpen(client);
             boolean wantInventory = inView ? inventoryOpen : inventoryPinned;
             boolean wantSites = inView ? sitesOpen : sitesPinned;
-            if (villageId < 0 || client.player == null || (!wantInventory && !wantSites) || --refreshTimer > 0) {
+            if (client.player == null || (!wantInventory && !wantSites) || (inView && villageId < 0)
+                    || --refreshTimer > 0) {
                 return;
             }
             refreshTimer = REFRESH_TICKS;
+            int requested = inView ? villageId : RequestVillageSitesPayload.CURRENT;
             if (wantInventory) {
-                ClientPlayNetworking.send(new RequestVillageInventoryPayload(villageId));
+                ClientPlayNetworking.send(new RequestVillageInventoryPayload(requested));
             }
             if (wantSites) {
-                ClientPlayNetworking.send(new RequestVillageSitesPayload(villageId));
+                ClientPlayNetworking.send(new RequestVillageSitesPayload(requested));
             }
         });
 
@@ -114,12 +124,9 @@ public final class VillagePanels {
 
     // ---- Chamado pela visão isométrica e pelas respostas do servidor ----
 
-    // A visão de uma vila abriu. Se for outra vila, os painéis passam a ser dela (e os pinos soltam).
-    public static void showVillage(int id) {
-        if (id != villageId) {
-            reset();
-            villageId = id;
-        }
+    // A visão de uma vila abriu: os painéis passam a mostrar essa vila (os pinos continuam).
+    public static void showVillage(int id, String name) {
+        switchVillage(id, name);
         // Painéis fixados aparecem abertos na visão.
         inventoryOpen |= inventoryPinned;
         sitesOpen |= sitesPinned;
@@ -130,16 +137,45 @@ public final class VillagePanels {
         return villageId;
     }
 
-    public static void receiveInventory(int id, Map<String, Integer> items) {
-        if (id == villageId) {
-            inventory = items;
+    // Resposta do servidor com o inventário.
+    //  - Na visão: só aceita se for da vila da visão (pode ser uma resposta atrasada de antes).
+    //  - Fora dela: a resposta diz em qual vila o jogador está; se mudou, os painéis trocam de vila.
+    public static void receiveInventory(int id, String name, Map<String, Integer> items) {
+        if (!acceptFrom(id, name)) {
+            return;
         }
+        inventory = items;
     }
 
     public static void receiveSites(VillageSitesPayload payload) {
-        if (payload.villageId() == villageId) {
-            sites = payload;
+        if (!acceptFrom(payload.villageId(), payload.villageName())) {
+            return;
         }
+        sites = payload;
+    }
+
+    private static boolean acceptFrom(int id, String name) {
+        if (isViewOpen(Minecraft.getInstance())) {
+            return id == villageId;
+        }
+        switchVillage(id, name); // fora da visão: o servidor manda na vila mostrada (-1 = nenhuma)
+        return id >= 0;
+    }
+
+    // Troca a vila dos painéis. Os dados da vila anterior são jogados fora, para não aparecer
+    // o inventário de uma vila com as obras de outra.
+    private static void switchVillage(int id, String name) {
+        if (id != villageId) {
+            villageId = id;
+            inventory = null;
+            sites = null;
+            refreshTimer = 0;
+        }
+        villageName = name;
+    }
+
+    private static boolean isViewOpen(Minecraft client) {
+        return client.gui.screen() instanceof IsometricViewScreen;
     }
 
     public static boolean inventoryOpen() {
@@ -216,6 +252,7 @@ public final class VillagePanels {
 
     private static void reset() {
         villageId = -1;
+        villageName = "";
         inventoryOpen = inventoryPinned = sitesOpen = sitesPinned = false;
         inventory = null;
         sites = null;
@@ -243,6 +280,13 @@ public final class VillagePanels {
         }
     }
 
+    // Título do painel com o nome da vila: "Construções · Jatobá".
+    private static Component panelTitle(String key) {
+        return villageName.isEmpty()
+                ? Component.translatable(key)
+                : Component.translatable("screen.villagemod.village_view.panel_title", Component.translatable(key), villageName);
+    }
+
     // O alfinete: cinza quando solto, amarelo quando fixado.
     private static void extractPin(GuiGraphicsExtractor graphics, int x, int y, boolean pinned) {
         int color = pinned ? 0xFFFFD34A : 0xFF8A8A8A;
@@ -258,7 +302,9 @@ public final class VillagePanels {
         graphics.nextStratum();
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xE0202020); // fundo escuro, levemente transparente
         graphics.outline(left, top, panelWidth, panelHeight, 0xFF8B8B8B);         // borda cinza
-        graphics.text(font, title, left + 7, top + 6, 0xFFFFFFFF);
+        // Título cortado se for comprido demais para caber antes do alfinete.
+        int titleWidth = panelWidth - 7 - PIN_SIZE - 8;
+        graphics.text(font, font.substrByWidth(title, titleWidth).getString(), left + 7, top + 6, 0xFFFFFFFF);
         if (!interactive) {
             return null; // no HUD não dá para clicar: nem desenha o alfinete
         }
@@ -290,7 +336,7 @@ public final class VillagePanels {
         int left = PANEL_MARGIN;
         int top = PANEL_MARGIN;
         inventoryPinArea = extractFrame(graphics, font, left, top, panelWidth, panelHeight,
-                Component.translatable("screen.villagemod.village_view.inventory"), inventoryPinned, interactive);
+                panelTitle("screen.villagemod.village_view.inventory"), inventoryPinned, interactive);
 
         int gridLeft = left + 7;
         int gridTop = top + 18;
@@ -344,7 +390,7 @@ public final class VillagePanels {
         int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
         int top = PANEL_MARGIN;                               // presa em cima
         sitesPinArea = extractFrame(graphics, font, left, top, SITES_PANEL_WIDTH, panelHeight,
-                Component.translatable("screen.villagemod.village_view.sites"), sitesPinned, interactive);
+                panelTitle("screen.villagemod.village_view.sites"), sitesPinned, interactive);
 
         int rowTop = top + 18;
         if (sites == null) {
