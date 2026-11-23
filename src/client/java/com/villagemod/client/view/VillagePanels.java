@@ -299,37 +299,48 @@ public final class VillagePanels {
         }
     }
 
-    // PAINEL DA VILA: nome da vila e, com ÍCONES em vez de texto, quantos adultos e crianças moram nela.
-    // (Ícone de adulto = rosto de um homem; de criança = rosto de uma criança, um pouco menor.)
+    // Silhuetas 9x9 (estilo dos ícones "person" do Google): adulto e criança.
+    private static final Identifier PERSON_ICON = ModRegistry.id("textures/gui/person.png");
+    private static final Identifier CHILD_ICON = ModRegistry.id("textures/gui/child.png");
+    private static final int ICON_SIZE = 9;
+
+    // PAINEL DA VILA, numa linha só: o nome da vila e, logo depois, ícones de silhueta com
+    // quantos adultos e crianças moram nela:   Jatobá   👤 2   🧒 1
     // Devolve a coordenada Y da borda de baixo, para o inventário ser desenhado logo abaixo.
     private static int extractVillageHeader(GuiGraphicsExtractor graphics, Font font) {
         String adults = String.valueOf(summary.adults());
         String children = String.valueOf(summary.children());
-        int iconsWidth = 16 + 3 + font.width(adults) + 10 + 12 + 3 + font.width(children);
-        int panelWidth = Math.max(font.width(villageName), iconsWidth) + 14;
-        int panelHeight = 40;
+        int contentWidth = font.width(villageName) + 8
+                + ICON_SIZE + 2 + font.width(adults) + 6
+                + ICON_SIZE + 2 + font.width(children);
+        int panelWidth = contentWidth + 14;
+        int panelHeight = 20;
         int left = PANEL_MARGIN;
         int top = PANEL_MARGIN;
 
         graphics.nextStratum();
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xE0202020);
         graphics.outline(left, top, panelWidth, panelHeight, 0xFF8B8B8B);
-        graphics.text(font, villageName, left + 7, top + 6, 0xFFFFE080);
 
+        int textY = top + 6;
+        int iconY = top + 5; // o ícone tem 9 de altura e o texto 8: um pixel acima alinha os dois
         int x = left + 7;
-        int iconTop = top + 18;
-        // Adulto: rosto 16x16 (recorte 8x8 em u=8, v=8 da textura do morador).
-        graphics.blit(RenderPipelines.GUI_TEXTURED, SettlerRenderer.textureFor(SettlerKind.MAN, 0),
-                x, iconTop, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
-        x += 16 + 3;
-        graphics.text(font, adults, x, iconTop + 4, 0xFFFFFFFF);
-        x += font.width(adults) + 10;
-        // Criança: rosto 12x12, alinhado embaixo (parece menor, como a criança).
-        graphics.blit(RenderPipelines.GUI_TEXTURED, SettlerRenderer.textureFor(SettlerKind.CHILD, 0),
-                x, iconTop + 4, 8.0f, 8.0f, 12, 12, 8, 8, 64, 64);
-        x += 12 + 3;
-        graphics.text(font, children, x, iconTop + 4, 0xFFFFFFFF);
+        graphics.text(font, villageName, x, textY, 0xFFFFE080);
+        x += font.width(villageName) + 8;
+        x = extractIconCount(graphics, font, PERSON_ICON, adults, x, iconY, textY) + 6;
+        extractIconCount(graphics, font, CHILD_ICON, children, x, iconY, textY);
         return top + panelHeight;
+    }
+
+    // Um ícone de silhueta seguido do número. Devolve onde o próximo item pode começar.
+    private static int extractIconCount(GuiGraphicsExtractor graphics, Font font, Identifier icon, String count,
+                                        int x, int iconY, int textY) {
+        // blit da textura inteira (9x9), desenhada com 9x9 pixels.
+        graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x, iconY, 0.0f, 0.0f,
+                ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        x += ICON_SIZE + 2;
+        graphics.text(font, count, x, textY, 0xFFFFFFFF);
+        return x + font.width(count);
     }
 
     // O alfinete: cinza quando solto, amarelo quando fixado.
