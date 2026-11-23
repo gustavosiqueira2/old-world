@@ -20,13 +20,16 @@ Este arquivo foi escrito pelo Claude no chat do claude.ai, onde o projeto foi pl
   - `registry/`: `ModRegistry` (helpers `id`, `registerBlock`, que registra bloco + item, e `registerItem`), `ModBlocks`, `ModItems`, `ModCreativeTabs`. O `VillageMod` só chama os `initialize()` deles.
   - `content/block|item|entity/`: classes com comportamento próprio (ainda vazio).
   - `core/village|culture|construction|economy/`: lógica pura, **sem nenhum import do Fabric** (ainda vazio, só `package-info.java`).
-- Conteúdo: 2 blocos, `villagemod:ruby_block` ("Bloco de Rubi") e `villagemod:ruby_bricks` ("Tijolos de Rubi"), cada um com blockstate, modelo `cube_all`, client item, textura, traduções e loot table escritos à mão (a H0.3 troca isso por datagen).
+- Conteúdo: 2 blocos, `villagemod:ruby_block` ("Bloco de Rubi") e `villagemod:ruby_bricks` ("Tijolos de Rubi").
+- **H0.2 feita**: git local na branch `main`, um commit por história (`H0.1 folder structure`, ...). O GitHub ainda não foi configurado (não há `gh` instalado; o usuário faz pelo IntelliJ).
+- **H0.3 feita: datagen.** Os JSONs (blockstates, modelos, client items, traduções e loot tables) **não são mais escritos à mão**. Eles são gerados em `src/main/generated` (versionado no git, menos `.cache/`) pelas classes em `src/client/java/com/villagemod/client/datagen/` (`ModModelProvider`, `ModLanguageProvider`, `ModBlockLootProvider`; entrypoint `fabric-datagen`). Em `src/main/resources` ficam só texturas, ícone e `fabric.mod.json`.
+  - Bloco simples novo = registrar em `ModBlocks`, adicionar na aba (`ModCreativeTabs`), uma linha em cada provider, a textura, e rodar `gradlew runDatagen` (rodar **separado** do `build`, no mesmo comando falhou).
 - Aba própria no criativo: `villagemod:main` (`FabricCreativeModeTab.builder()`), com ícone do Ruby Block e tradução `itemGroup.villagemod.main`. Bloco ou item novo precisa entrar no `displayItems` dela.
 - ✅ Compila (`gradlew build`) e o `runClient` carrega sem erros.
 
 ## Objetivo imediato
 
-- Seguir as histórias do plano em ordem. Próxima: **H0.2** (git). Depois H0.3 (datagen).
+- Épico 0 feito. Seguir as histórias do plano em ordem. Próxima: **H1.1 Moedas**.
 
 ## Visão de longo prazo (só para contexto, NÃO implementar agora)
 

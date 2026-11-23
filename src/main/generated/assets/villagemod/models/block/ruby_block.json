@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "villagemod:block/ruby_bricks"
+    "all": "villagemod:block/ruby_block"
   }
 }

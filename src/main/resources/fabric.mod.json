@@ -10,7 +10,8 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": ["com.villagemod.VillageMod"],
-		"client": ["com.villagemod.client.VillageModClient"]
+		"client": ["com.villagemod.client.VillageModClient"],
+		"fabric-datagen": ["com.villagemod.client.datagen.VillageModDataGenerator"]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",

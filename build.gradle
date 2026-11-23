@@ -24,6 +24,14 @@ loom {
 	}
 }
 
+// Geração de dados (datagen): cria a task "runDatagen", que escreve os JSONs em src/main/generated.
+// client = true porque os geradores de modelo ficam no lado cliente.
+fabricApi {
+	configureDataGeneration {
+		client = true
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
