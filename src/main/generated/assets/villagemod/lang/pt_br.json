@@ -2,6 +2,8 @@
   "block.villagemod.ruby_block": "Bloco de Rubi",
   "block.villagemod.ruby_bricks": "Tijolos de Rubi",
   "block.villagemod.village_marker": "Marco da Vila",
+  "command.villagemod.village.debug.off": "Debug de vilas DESLIGADO.",
+  "command.villagemod.village.debug.on": "Debug de vilas LIGADO: mostrando os limites das vilas.",
   "command.villagemod.village.list.empty": "Não há vilas neste mundo.",
   "command.villagemod.village.list.entry": "#%s %s - %s em %s, %s, %s (raio %s)",
   "command.villagemod.village.list.header": "Vilas (%s):",

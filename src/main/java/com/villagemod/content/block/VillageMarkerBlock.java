@@ -2,6 +2,7 @@ package com.villagemod.content.block;
 
 import com.villagemod.core.village.Village;
 import com.villagemod.core.village.VillageNames;
+import com.villagemod.debug.VillageDebug;
 import com.villagemod.world.VillageSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -42,6 +43,7 @@ public class VillageMarkerBlock extends Block {
 
         String name = VillageNames.randomName(ThreadLocalRandom.current());
         villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
+        VillageDebug.refresh(serverLevel.getServer()); // atualiza o desenho de quem está com o debug ligado
 
         // Avisa todos os jogadores desta dimensão.
         broadcast(serverLevel, Component.translatable("message.villagemod.village_founded", name));
@@ -74,8 +76,10 @@ public class VillageMarkerBlock extends Block {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
 
         villages(level).abandonByMarker(dimensionId(level), pos.getX(), pos.getY(), pos.getZ())
-                .ifPresent(village -> broadcast(level,
-                        Component.translatable("message.villagemod.village_abandoned", village.name())));
+                .ifPresent(village -> {
+                    broadcast(level, Component.translatable("message.villagemod.village_abandoned", village.name()));
+                    VillageDebug.refresh(level.getServer());
+                });
     }
 
     private static VillageSavedData villages(ServerLevel level) {

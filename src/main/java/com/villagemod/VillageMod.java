@@ -1,5 +1,6 @@
 package com.villagemod;
 
+import com.villagemod.debug.VillageDebug;
 import com.villagemod.registry.ModBlocks;
 import com.villagemod.registry.ModCommands;
 import com.villagemod.registry.ModCreativeTabs;
@@ -25,5 +26,6 @@ public class VillageMod implements ModInitializer {
         ModItems.initialize();
         ModCreativeTabs.initialize();
         ModCommands.initialize();
+        VillageDebug.initialize(); // modo debug: registra o pacote de rede
     }
 }
