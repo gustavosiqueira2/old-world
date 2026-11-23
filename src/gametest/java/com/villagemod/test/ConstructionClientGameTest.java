@@ -69,7 +69,8 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             });
 
             world.getServer().runCommand("time set 1000");
-            world.getServer().runCommand("village construct villagemod:small_house " + HOUSE_X + " " + y + " " + HOUSE_Z);
+            // y + 1: a planta tem y_offset -1 (o piso desce um bloco), então o canto fica em y.
+            world.getServer().runCommand("village construct villagemod:small_house " + HOUSE_X + " " + (y + 1) + " " + HOUSE_Z);
             world.getServer().runCommand("tp @a " + (HOUSE_X + 3) + " " + (y + 6) + " " + (HOUSE_Z - 9) + " 0 30");
             world.getConnection().waitForChunksRender();
 

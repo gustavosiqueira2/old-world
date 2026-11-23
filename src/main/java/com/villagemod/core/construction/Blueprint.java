@@ -14,12 +14,15 @@ import java.util.Map;
 //  structure -> qual arquivo .nbt tem os blocos, ex.: "villagemod:small_house"
 //               (fica em data/villagemod/structure/small_house.nbt)
 //  level     -> nível do prédio (1 = básico, 2 e 3 = melhorias)
+//  yOffset   -> quantos blocos o prédio sobe (+) ou desce (-) em relação ao ponto onde o jogador
+//               está (os pés). Planta que inclui o PISO na camada de baixo usa -1: o piso entra
+//               no lugar do bloco de chão, em vez de ficar um bloco acima dele.
 //  cost      -> quanto custa construir, em recursos abstratos da vila
 //  upgrade   -> a PRÓXIMA melhoria deste prédio (null = já é o nível máximo). Veja Upgrade.
 //
 // O nome que o jogador lê NÃO fica aqui: vem da tradução "blueprint.<namespace>.<nome>"
 // (ex.: "blueprint.villagemod.small_house" -> "Casa Pequena"), como todo texto do mod.
-public record Blueprint(String id, String structure, int level, Map<ResourceType, Integer> cost,
+public record Blueprint(String id, String structure, int level, int yOffset, Map<ResourceType, Integer> cost,
                         @Nullable Upgrade upgrade) {
 
     // A melhoria de um prédio (H4.4):

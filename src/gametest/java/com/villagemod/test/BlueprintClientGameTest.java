@@ -22,7 +22,8 @@ public class BlueprintClientGameTest implements FabricClientGameTest {
             // Altura do chão em (0, 5): o primeiro bloco livre acima do terreno.
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 5));
-            world.getServer().runCommand("village build villagemod:small_house 0 " + y + " 5");
+            // y + 1: a planta tem y_offset -1 (o piso desce um bloco), então o canto fica em y.
+            world.getServer().runCommand("village build villagemod:small_house 0 " + (y + 1) + " 5");
             context.waitTicks(5);
 
             // Confere pelo SERVIDOR (que é quem manda no mundo) o que foi colocado.

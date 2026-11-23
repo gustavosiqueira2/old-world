@@ -30,14 +30,14 @@ import java.util.Optional;
 // editar um JSON de planta e testar sem fechar o jogo (rode o processResources e depois /reload).
 //
 // Formato do JSON:
-//   { "structure": "villagemod:small_house", "level": 1, "cost": { "wood": 40, "stone": 49 },
+//   { "structure": "villagemod:small_house", "level": 1, "y_offset": -1, "cost": { "wood": 40, "stone": 49 },
 //     "upgrade": { "blueprint": "villagemod:small_house_2", "offset": [0, 0, 0] } }   <- opcional
 public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
     // O que vem do JSON, antes de virar um Blueprint do core.
-    public record BlueprintJson(Identifier structure, int level, Map<String, Integer> cost, Optional<UpgradeJson> upgrade) {
+    public record BlueprintJson(Identifier structure, int level, int yOffset, Map<String, Integer> cost, Optional<UpgradeJson> upgrade) {
     }
 
     // "upgrade": { "blueprint": "villagemod:test_house_2", "offset": [-5, 0, 0] }
@@ -53,6 +53,8 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
     private static final Codec<BlueprintJson> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.fieldOf("structure").forGetter(BlueprintJson::structure),
             Codec.INT.optionalFieldOf("level", 1).forGetter(BlueprintJson::level),
+            // "y_offset": -1 para plantas que incluem o piso (o piso fica no nível do chão). Padrão 0.
+            Codec.INT.optionalFieldOf("y_offset", 0).forGetter(BlueprintJson::yOffset),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cost", Map.of()).forGetter(BlueprintJson::cost),
             UPGRADE_CODEC.optionalFieldOf("upgrade").forGetter(BlueprintJson::upgrade)
     ).apply(instance, BlueprintJson::new));
@@ -80,7 +82,7 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             // Converte a melhoria para o formato do core (sem classes do Minecraft).
             Blueprint.Upgrade upgrade = json.upgrade().map(u -> new Blueprint.Upgrade(u.blueprint().toString(),
                     new BlockCoord(u.offset().getX(), u.offset().getY(), u.offset().getZ()))).orElse(null);
-            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), cost, upgrade));
+            blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), json.yOffset(), cost, upgrade));
         });
         // Avisa no log se uma melhoria aponta para uma planta que não existe (erro de digitação).
         blueprints.stream().filter(b -> b.upgrade() != null && !loaded.containsKey(Identifier.parse(b.upgrade().blueprintId())))

@@ -91,7 +91,7 @@ public final class BlueprintCommand {
         return BlueprintLibrary.all().size();
     }
 
-    private static int build(CommandSourceStack source, Identifier blueprintId, BlockPos pos) {
+    private static int build(CommandSourceStack source, Identifier blueprintId, BlockPos feet) {
         Optional<Blueprint> blueprint = BlueprintLibrary.get(blueprintId.toString());
         if (blueprint.isEmpty()) {
             source.sendFailure(Component.translatable("command.villagemod.build.unknown_blueprint", blueprintId.toString()));
@@ -106,7 +106,9 @@ public final class BlueprintCommand {
             return 0;
         }
 
-        // Coloca tudo de uma vez. "pos" é o canto do prédio (o menor x, y e z).
+        // Coloca tudo de uma vez. "feet" é onde o jogador está (os pés); o canto do prédio (menor x, y, z)
+        // fica "yOffset" blocos acima/abaixo disso (-1 = o piso da planta entra no lugar do chão).
+        BlockPos pos = feet.offset(0, blueprint.get().yOffset(), 0);
         // UPDATE_CLIENTS: avisa os jogadores dos blocos novos (sem isso, eles não apareciam na tela).
         // placeInWorld devolve false quando não colocou nada (estrutura vazia, por exemplo).
         boolean placed = template.get().placeInWorld(level, pos, pos, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
@@ -148,10 +150,12 @@ public final class BlueprintCommand {
             source.sendFailure(Component.translatable("command.villagemod.construct.not_in_village"));
             return 0;
         }
-        villages.startConstruction(village.get(), blueprint.get().id(), new BlockCoord(pos.getX(), pos.getY(), pos.getZ()));
+        // O canto do prédio fica "yOffset" blocos acima/abaixo dos pés (veja o build).
+        BlockPos origin = pos.offset(0, blueprint.get().yOffset(), 0);
+        villages.startConstruction(village.get(), blueprint.get().id(), new BlockCoord(origin.getX(), origin.getY(), origin.getZ()));
         source.sendSuccess(() -> Component.translatable("command.villagemod.construct.started",
                 village.get().name(), Component.translatable(blueprint.get().nameKey()),
-                pos.getX(), pos.getY(), pos.getZ()), false);
+                origin.getX(), origin.getY(), origin.getZ()), false);
         return 1;
     }
 
