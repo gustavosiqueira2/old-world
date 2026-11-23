@@ -1,5 +1,6 @@
 package com.villagemod.content.entity;
 
+import com.villagemod.core.village.SettlerDialogue;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.SettlerNames;
 import net.minecraft.network.chat.Component;
@@ -7,6 +8,8 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -90,6 +93,20 @@ public class SettlerEntity extends PathfinderMob {
         this.entityData.set(KIND, kind.ordinal());
         // SCALE é um atributo do jogo que aumenta ou diminui o mob inteiro (desenho e colisão).
         this.getAttribute(Attributes.SCALE).setBaseValue(kind.scale());
+    }
+
+    // Chamado quando um jogador clica com o botão direito no morador.
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        // Só no servidor (senão a frase seria sorteada duas vezes, uma em cada lado),
+        // e só com a mão principal (o jogo chama este método uma vez para cada mão).
+        if (!level().isClientSide() && hand == InteractionHand.MAIN_HAND) {
+            String lineKey = SettlerDialogue.randomLineKey(level().isRaining(), ThreadLocalRandom.current());
+            // Monta "Nome: "frase"". O formato vem da tradução "message.villagemod.settler_says".
+            player.sendSystemMessage(Component.translatable("message.villagemod.settler_says",
+                    getName(), Component.translatable(lineKey)));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     // SALVAR: escreve os dados do morador no arquivo do mundo.

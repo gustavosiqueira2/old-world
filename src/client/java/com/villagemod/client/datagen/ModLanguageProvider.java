@@ -33,6 +33,26 @@ public final class ModLanguageProvider {
             translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
             translations.add(ModEntities.SETTLER, "Settler");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Settler Spawn Egg");
+
+            // Conversa do morador (H2.3). As quantidades precisam bater com SettlerDialogue.Topic.
+            translations.add("message.villagemod.settler_says", "%s: \"%s\"");
+            translations.add("dialogue.villagemod.work.1", "The fields won't plant themselves.");
+            translations.add("dialogue.villagemod.work.2", "My hands are sore, but the work is honest.");
+            translations.add("dialogue.villagemod.work.3", "We need more wood before the cold nights.");
+            translations.add("dialogue.villagemod.work.4", "One day this place will have a proper workshop.");
+            translations.add("dialogue.villagemod.work.5", "I could use a better tool, if you have one to spare.");
+            translations.add("dialogue.villagemod.life.1", "Have you eaten today? Nobody leaves here hungry.");
+            translations.add("dialogue.villagemod.life.2", "My grandmother used to tell stories under this same sky.");
+            translations.add("dialogue.villagemod.life.3", "It's quiet today. I like quiet.");
+            translations.add("dialogue.villagemod.life.4", "They say there are strange creatures out at night.");
+            translations.add("dialogue.villagemod.life.5", "A stranger! Welcome, traveler.");
+            translations.add("dialogue.villagemod.weather.clear.1", "What a beautiful day.");
+            translations.add("dialogue.villagemod.weather.clear.2", "With this sun, the harvest will be good.");
+            translations.add("dialogue.villagemod.weather.clear.3", "Not a single cloud. Good for drying clothes.");
+            translations.add("dialogue.villagemod.weather.rain.1", "This rain is good for the crops.");
+            translations.add("dialogue.villagemod.weather.rain.2", "Ugh, I'm soaked to the bone.");
+            translations.add("dialogue.villagemod.weather.rain.3", "Better stay under a roof until this passes.");
+            translations.add("dialogue.villagemod.weather.rain.4", "I hope the river doesn't flood again.");
             // %s é trocado pelo valor que o código passa (o nome da vila, as coordenadas).
             translations.add("message.villagemod.village_founded", "The village of %s has been founded!");
             translations.add("message.villagemod.village_info", "Village of %s, at %s");
@@ -58,6 +78,25 @@ public final class ModLanguageProvider {
             translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
             translations.add(ModEntities.SETTLER, "Morador");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Ovo Gerador de Morador");
+
+            translations.add("message.villagemod.settler_says", "%s: \"%s\"");
+            translations.add("dialogue.villagemod.work.1", "A roça não se planta sozinha.");
+            translations.add("dialogue.villagemod.work.2", "Minhas mãos doem, mas o trabalho é honesto.");
+            translations.add("dialogue.villagemod.work.3", "Precisamos de mais lenha antes das noites frias.");
+            translations.add("dialogue.villagemod.work.4", "Um dia este lugar vai ter uma oficina de verdade.");
+            translations.add("dialogue.villagemod.work.5", "Uma ferramenta melhor viria bem, se você tiver uma sobrando.");
+            translations.add("dialogue.villagemod.life.1", "Já comeu hoje? Aqui ninguém sai com fome.");
+            translations.add("dialogue.villagemod.life.2", "Minha avó contava histórias debaixo deste mesmo céu.");
+            translations.add("dialogue.villagemod.life.3", "Hoje está calmo. Eu gosto de calma.");
+            translations.add("dialogue.villagemod.life.4", "Dizem que aparecem criaturas estranhas à noite.");
+            translations.add("dialogue.villagemod.life.5", "Um forasteiro! Seja bem-vindo, viajante.");
+            translations.add("dialogue.villagemod.weather.clear.1", "Que dia bonito.");
+            translations.add("dialogue.villagemod.weather.clear.2", "Com esse sol, a colheita vai ser boa.");
+            translations.add("dialogue.villagemod.weather.clear.3", "Nem uma nuvem. Bom para secar roupa.");
+            translations.add("dialogue.villagemod.weather.rain.1", "Essa chuva é boa para a plantação.");
+            translations.add("dialogue.villagemod.weather.rain.2", "Ai, estou encharcado até os ossos.");
+            translations.add("dialogue.villagemod.weather.rain.3", "Melhor ficar debaixo de um teto até passar.");
+            translations.add("dialogue.villagemod.weather.rain.4", "Tomara que o rio não transborde de novo.");
             translations.add("message.villagemod.village_founded", "A vila de %s foi fundada!");
             translations.add("message.villagemod.village_info", "Vila de %s, em %s");
             translations.add("message.villagemod.village_abandoned", "A vila de %s foi abandonada");
