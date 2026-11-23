@@ -53,5 +53,10 @@
   "resource.villagemod.food": "Comida",
   "resource.villagemod.stone": "Pedra",
   "resource.villagemod.wood": "Madeira",
-  "screen.villagemod.village_view.hint": "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom"
+  "screen.villagemod.village_view.hint": "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom",
+  "screen.villagemod.village_view.inventory": "Inventário da vila",
+  "screen.villagemod.village_view.inventory_empty": "Os baús da vila estão vazios.",
+  "screen.villagemod.village_view.inventory_more": "+%s tipos de item",
+  "screen.villagemod.village_view.item_tooltip": "%s (%s)",
+  "screen.villagemod.village_view.loading": "Carregando..."
 }

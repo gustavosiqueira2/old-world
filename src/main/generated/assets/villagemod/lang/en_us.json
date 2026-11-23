@@ -53,5 +53,10 @@
   "resource.villagemod.food": "Food",
   "resource.villagemod.stone": "Stone",
   "resource.villagemod.wood": "Wood",
-  "screen.villagemod.village_view.hint": "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom"
+  "screen.villagemod.village_view.hint": "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom",
+  "screen.villagemod.village_view.inventory": "Village inventory",
+  "screen.villagemod.village_view.inventory_empty": "The village chests are empty.",
+  "screen.villagemod.village_view.inventory_more": "+%s more kinds of items",
+  "screen.villagemod.village_view.item_tooltip": "%s (%s)",
+  "screen.villagemod.village_view.loading": "Loading..."
 }

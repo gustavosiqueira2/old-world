@@ -4,6 +4,7 @@ import com.villagemod.client.debug.VillageDebugRenderer;
 import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.network.OpenVillageViewPayload;
+import com.villagemod.network.VillageInventoryPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
@@ -27,5 +28,14 @@ public class VillageModClient implements ClientModInitializer {
         // Visão isométrica: quando o servidor manda o pacote (clique no Marco da Vila), abre a tela.
         ClientPlayNetworking.registerGlobalReceiver(OpenVillageViewPayload.TYPE,
                 (payload, context) -> context.client().setScreenAndShow(new IsometricViewScreen(payload)));
+
+        // Resposta do servidor com o inventário: entrega para a visão isométrica, se ela ainda
+        // estiver aberta e for da mesma vila (o jogador pode ter fechado antes da resposta chegar).
+        ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE, (payload, context) -> {
+            // (No Minecraft 26, a tela aberta fica no Gui: client.gui.screen().)
+            if (context.client().gui.screen() instanceof IsometricViewScreen view && view.villageId() == payload.villageId()) {
+                view.showInventory(payload.items());
+            }
+        });
     }
 }

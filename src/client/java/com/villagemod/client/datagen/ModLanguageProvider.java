@@ -69,6 +69,11 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.village.debug.on", "Village debug ON: showing village borders.");
             translations.add("command.villagemod.village.debug.off", "Village debug OFF.");
             translations.add("screen.villagemod.village_view.hint", "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom");
+            translations.add("screen.villagemod.village_view.inventory", "Village inventory");
+            translations.add("screen.villagemod.village_view.loading", "Loading...");
+            translations.add("screen.villagemod.village_view.inventory_empty", "The village chests are empty.");
+            translations.add("screen.villagemod.village_view.inventory_more", "+%s more kinds of items");
+            translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
             // Estoque da vila (H3.3)
             translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
             translations.add("message.villagemod.chest_marked", "This chest now belongs to %s. Its contents count as the village stock.");
@@ -137,6 +142,11 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.village.debug.on", "Debug de vilas LIGADO: mostrando os limites das vilas.");
             translations.add("command.villagemod.village.debug.off", "Debug de vilas DESLIGADO.");
             translations.add("screen.villagemod.village_view.hint", "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom");
+            translations.add("screen.villagemod.village_view.inventory", "Inventário da vila");
+            translations.add("screen.villagemod.village_view.loading", "Carregando...");
+            translations.add("screen.villagemod.village_view.inventory_empty", "Os baús da vila estão vazios.");
+            translations.add("screen.villagemod.village_view.inventory_more", "+%s tipos de item");
+            translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
             translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
             translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");
             translations.add("message.villagemod.chest_unmarked", "Este baú não é mais de %s.");
