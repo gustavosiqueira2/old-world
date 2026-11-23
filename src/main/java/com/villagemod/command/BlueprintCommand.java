@@ -85,7 +85,12 @@ public final class BlueprintCommand {
 
         // Coloca tudo de uma vez. "pos" é o canto do prédio (o menor x, y e z).
         // UPDATE_CLIENTS: avisa os jogadores dos blocos novos (sem isso, eles não apareciam na tela).
-        template.get().placeInWorld(level, pos, pos, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
+        // placeInWorld devolve false quando não colocou nada (estrutura vazia, por exemplo).
+        boolean placed = template.get().placeInWorld(level, pos, pos, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
+        if (!placed) {
+            source.sendFailure(Component.translatable("command.villagemod.build.failed", blueprint.get().structure()));
+            return 0;
+        }
 
         var size = template.get().getSize();
         source.sendSuccess(() -> Component.translatable("command.villagemod.build.done",

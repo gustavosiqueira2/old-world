@@ -8,6 +8,7 @@
   "command.villagemod.blueprints.free": "grátis",
   "command.villagemod.blueprints.header": "Plantas (%s):",
   "command.villagemod.build.done": "%s construída em %s, %s, %s (tamanho %sx%sx%s).",
+  "command.villagemod.build.failed": "Não foi possível colocar a estrutura %s (ela está vazia?).",
   "command.villagemod.build.missing_structure": "Arquivo de estrutura não encontrado: %s",
   "command.villagemod.build.unknown_blueprint": "Planta desconhecida: %s. Use /village blueprints.",
   "command.villagemod.village.debug.off": "Debug de vilas DESLIGADO.",

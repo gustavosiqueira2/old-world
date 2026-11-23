@@ -97,6 +97,7 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.unknown_blueprint", "Unknown blueprint: %s. Use /village blueprints.");
             translations.add("command.villagemod.build.missing_structure", "Structure file not found: %s");
             translations.add("command.villagemod.build.done", "Built %s at %s, %s, %s (size %sx%sx%s).");
+            translations.add("command.villagemod.build.failed", "Could not place structure %s (is it empty?).");
         }
     }
 
@@ -177,6 +178,7 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.unknown_blueprint", "Planta desconhecida: %s. Use /village blueprints.");
             translations.add("command.villagemod.build.missing_structure", "Arquivo de estrutura não encontrado: %s");
             translations.add("command.villagemod.build.done", "%s construída em %s, %s, %s (tamanho %sx%sx%s).");
+            translations.add("command.villagemod.build.failed", "Não foi possível colocar a estrutura %s (ela está vazia?).");
         }
     }
 }

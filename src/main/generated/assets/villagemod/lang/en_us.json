@@ -8,6 +8,7 @@
   "command.villagemod.blueprints.free": "free",
   "command.villagemod.blueprints.header": "Blueprints (%s):",
   "command.villagemod.build.done": "Built %s at %s, %s, %s (size %sx%sx%s).",
+  "command.villagemod.build.failed": "Could not place structure %s (is it empty?).",
   "command.villagemod.build.missing_structure": "Structure file not found: %s",
   "command.villagemod.build.unknown_blueprint": "Unknown blueprint: %s. Use /village blueprints.",
   "command.villagemod.village.debug.off": "Village debug OFF.",

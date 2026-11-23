@@ -30,6 +30,16 @@ fabricApi {
 	configureDataGeneration {
 		client = true
 	}
+	// Testes automáticos no cliente ("client gametests"): a task "runClientGameTest" abre o jogo
+	// sozinha, cria um mundo, roda os testes de src/gametest e fecha. Serve para conferir coisas
+	// do jogo sem precisar de alguém clicando (por exemplo: a casa foi mesmo construída?).
+	configureTests {
+		createSourceSet = true
+		modId = "villagemod-test"
+		enableGameTests = false        // testes de servidor: não usamos (precisariam aceitar o EULA)
+		enableClientGameTests = true
+		eula = false
+	}
 }
 
 dependencies {
