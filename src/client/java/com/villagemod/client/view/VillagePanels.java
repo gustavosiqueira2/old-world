@@ -44,7 +44,12 @@ public final class VillagePanels {
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 6;
     // Construções
-    static final ItemStack CONSTRUCTION_ICON = new ItemStack(Items.BRICKS);
+    // O ícone é criado na hora de desenhar (método), e NÃO num campo "static final": esta classe carrega
+    // durante a inicialização do mod, ANTES de o Minecraft preparar os itens, e criar um ItemStack
+    // nessa hora trava o jogo ("Components not bound yet").
+    static ItemStack constructionIcon() {
+        return new ItemStack(Items.BRICKS);
+    }
     private static final int SITES_PANEL_WIDTH = 190;
     private static final int SITE_ROW_HEIGHT = 26;
     private static final int MAX_SITE_ROWS = 6;
@@ -359,7 +364,7 @@ public final class VillagePanels {
             if (i == 0) {
                 // A obra em andamento: o rosto do construtor no lugar do ícone (tijolos se não há construtor).
                 if (sites.builderKind().isEmpty()) {
-                    graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
+                    graphics.item(constructionIcon(), left + 6, y + 1);
                 } else {
                     // blit de um PEDAÇO da textura do morador: o rosto é o quadrado 8x8 que começa
                     // em (8, 8) da textura 64x64. Desenhamos ele com 16x16 pixels na tela.
@@ -414,7 +419,7 @@ public final class VillagePanels {
                 }
                 y += SITE_ROW_HEIGHT + extra;
             } else {
-                graphics.item(CONSTRUCTION_ICON, left + 6, y + 1);
+                graphics.item(constructionIcon(), left + 6, y + 1);
                 graphics.text(font, name, left + 26, y + 1, 0xFFFFFFFF);
                 graphics.text(font, Component.translatable("screen.villagemod.village_view.queued"), left + 26, y + 12, 0xFFAAAAAA);
                 y += SITE_ROW_HEIGHT;

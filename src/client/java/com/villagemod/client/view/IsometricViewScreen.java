@@ -48,7 +48,10 @@ public class IsometricViewScreen extends Screen {
 
     // Botões do canto inferior esquerdo.
     private static final int BUTTON_SIZE = 20;
-    private static final ItemStack CHEST_ICON = new ItemStack(Items.CHEST);
+    // Criado na hora de desenhar, não num campo static (veja VillagePanels.constructionIcon).
+    private static ItemStack chestIcon() {
+        return new ItemStack(Items.CHEST);
+    }
 
     // A tela de visão aberta agora (ou null). O CameraMixin pergunta isto a cada quadro.
     @Nullable
@@ -259,8 +262,8 @@ public class IsometricViewScreen extends Screen {
 
         // Ícones por cima dos botões (um item desenhado ocupa 16x16; o botão tem 20x20)
         // e a borda branca quando o painel daquele botão está aberto.
-        extractButtonIcon(graphics, inventoryButton, CHEST_ICON, VillagePanels.inventoryOpen());
-        extractButtonIcon(graphics, sitesButton, VillagePanels.CONSTRUCTION_ICON, VillagePanels.sitesOpen());
+        extractButtonIcon(graphics, inventoryButton, chestIcon(), VillagePanels.inventoryOpen());
+        extractButtonIcon(graphics, sitesButton, VillagePanels.constructionIcon(), VillagePanels.sitesOpen());
 
         VillagePanels.extract(graphics, font, width, height, true, mouseX, mouseY);
     }
