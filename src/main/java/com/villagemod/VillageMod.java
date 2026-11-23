@@ -8,6 +8,7 @@ import com.villagemod.registry.ModDataComponents;
 import com.villagemod.registry.ModEntities;
 import com.villagemod.registry.ModItems;
 import com.villagemod.registry.ModNetworking;
+import com.villagemod.world.BlueprintLoader;
 import com.villagemod.world.VillageChestScanner;
 import net.fabricmc.api.ModInitializer;
 
@@ -31,5 +32,6 @@ public class VillageMod implements ModInitializer {
         ModNetworking.initialize();
         VillageDebug.initialize(); // modo debug: registra o pacote de rede
         VillageChestScanner.initialize(); // baús da vila: lê o conteúdo a cada 5 segundos
+        BlueprintLoader.initialize(); // plantas de prédios: lê os JSONs de data/*/blueprint
     }
 }

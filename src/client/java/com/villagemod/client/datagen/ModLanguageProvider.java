@@ -88,6 +88,15 @@ public final class ModLanguageProvider {
             translations.add("resource.villagemod.wood", "Wood");
             translations.add("resource.villagemod.stone", "Stone");
             translations.add("resource.villagemod.food", "Food");
+            // Plantas (H4.1)
+            translations.add("blueprint.villagemod.small_house", "Small House");
+            translations.add("command.villagemod.blueprints.empty", "No blueprints loaded.");
+            translations.add("command.villagemod.blueprints.header", "Blueprints (%s):");
+            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s");
+            translations.add("command.villagemod.blueprints.free", "free");
+            translations.add("command.villagemod.build.unknown_blueprint", "Unknown blueprint: %s. Use /village blueprints.");
+            translations.add("command.villagemod.build.missing_structure", "Structure file not found: %s");
+            translations.add("command.villagemod.build.done", "Built %s at %s, %s, %s (size %sx%sx%s).");
         }
     }
 
@@ -160,6 +169,14 @@ public final class ModLanguageProvider {
             translations.add("resource.villagemod.wood", "Madeira");
             translations.add("resource.villagemod.stone", "Pedra");
             translations.add("resource.villagemod.food", "Comida");
+            translations.add("blueprint.villagemod.small_house", "Casa Pequena");
+            translations.add("command.villagemod.blueprints.empty", "Nenhuma planta carregada.");
+            translations.add("command.villagemod.blueprints.header", "Plantas (%s):");
+            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s");
+            translations.add("command.villagemod.blueprints.free", "grátis");
+            translations.add("command.villagemod.build.unknown_blueprint", "Planta desconhecida: %s. Use /village blueprints.");
+            translations.add("command.villagemod.build.missing_structure", "Arquivo de estrutura não encontrado: %s");
+            translations.add("command.villagemod.build.done", "%s construída em %s, %s, %s (tamanho %sx%sx%s).");
         }
     }
 }
