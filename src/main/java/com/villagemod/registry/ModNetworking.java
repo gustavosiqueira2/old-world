@@ -2,7 +2,10 @@ package com.villagemod.registry;
 
 import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.network.OpenVillageViewPayload;
+import com.villagemod.core.village.SettlerKind;
 import com.villagemod.network.RequestOpenVillageViewPayload;
+import com.villagemod.network.RequestVillageSummaryPayload;
+import com.villagemod.network.VillageSummaryPayload;
 import com.villagemod.network.RequestVillageSitesPayload;
 import net.minecraft.network.chat.Component;
 import com.villagemod.network.VillageSitesPayload;
@@ -22,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import com.villagemod.network.RequestVillageInventoryPayload;
 import com.villagemod.network.VillageInventoryPayload;
 import com.villagemod.world.VillageChestScanner;
@@ -44,6 +48,37 @@ public final class ModNetworking {
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageInventoryPayload.TYPE, RequestVillageInventoryPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageSitesPayload.TYPE, RequestVillageSitesPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestOpenVillageViewPayload.TYPE, RequestOpenVillageViewPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestVillageSummaryPayload.TYPE, RequestVillageSummaryPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(VillageSummaryPayload.TYPE, VillageSummaryPayload.STREAM_CODEC);
+
+        // Resumo da vila (painel do canto superior esquerdo): nome, adultos e crianças.
+        ServerPlayNetworking.registerGlobalReceiver(RequestVillageSummaryPayload.TYPE, (payload, context) -> {
+            Optional<Village> found = resolveVillage(context.player(), payload.villageId());
+            if (found.isEmpty()) {
+                if (payload.villageId() == RequestVillageSummaryPayload.CURRENT) {
+                    ServerPlayNetworking.send(context.player(), VillageSummaryPayload.none());
+                }
+                return;
+            }
+            Village village = found.get();
+            VillageSavedData villages = VillageSavedData.get(context.server());
+            int adults = 0;
+            int children = 0;
+            for (UUID resident : village.residents()) {
+                String kind = village.residentKinds().get(resident);
+                if (kind == null && context.player().level().getEntity(resident) instanceof SettlerEntity settler) {
+                    // Morador de uma vila salva antes de guardarmos os tipos: descobre agora e guarda.
+                    kind = settler.getKind().id();
+                    villages.setResidentKind(village, resident, kind);
+                }
+                if (SettlerKind.CHILD.id().equals(kind)) {
+                    children++;
+                } else if (kind != null) {
+                    adults++;
+                }
+            }
+            ServerPlayNetworking.send(context.player(), new VillageSummaryPayload(village.id(), village.name(), adults, children));
+        });
 
         // Atalho V: o SERVIDOR procura a vila onde o jogador está. Se achar, manda abrir a visão
         // (o mesmo pacote do clique no Marco); se não, avisa acima da barra de itens.

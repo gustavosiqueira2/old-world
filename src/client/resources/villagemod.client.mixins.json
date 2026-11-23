@@ -5,7 +5,8 @@
 	"client": [
 		"BlockEntityRenderDistanceMixin",
 		"CameraMixin",
-		"EntityRenderDistanceMixin"
+		"EntityRenderDistanceMixin",
+		"FogMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

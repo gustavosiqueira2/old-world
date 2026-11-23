@@ -64,9 +64,13 @@ public class VillageSavedData extends SavedData {
             CHEST_CODEC.listOf().optionalFieldOf("chests", List.of()).forGetter(Village::chests),
             // Obras e construtor da H4.2 (opcionais para mundos salvos antes dela).
             SITE_CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(Village::sites),
-            UUIDUtil.CODEC.optionalFieldOf("builder").forGetter(village -> Optional.ofNullable(village.builder()))
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null))));
+            UUIDUtil.CODEC.optionalFieldOf("builder").forGetter(village -> Optional.ofNullable(village.builder())),
+            // Tipo de cada morador: {"<uuid>": "man"}. As chaves de um mapa salvo precisam ser texto,
+            // por isso o UUID vai no formato de texto (STRING_CODEC).
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.STRING).optionalFieldOf("resident_kinds", Map.of())
+                    .forGetter(Village::residentKinds)
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, builder, kinds) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, builder.orElse(null), kinds)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -114,6 +118,19 @@ public class VillageSavedData extends SavedData {
     public void addResident(Village village, UUID resident) {
         village.addResident(resident);
         setDirty();
+    }
+
+    // Morador novo já com o tipo ("man", "woman", "child"), para o painel contar adultos e crianças.
+    public void addResident(Village village, UUID resident, String kind) {
+        village.addResident(resident, kind);
+        setDirty();
+    }
+
+    public void setResidentKind(Village village, UUID resident, String kind) {
+        if (!kind.equals(village.residentKinds().get(resident))) {
+            village.setResidentKind(resident, kind);
+            setDirty();
+        }
     }
 
     public Optional<Village> removeResident(UUID resident) {

@@ -7,6 +7,7 @@ import com.villagemod.client.view.VillagePanels;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.VillageInventoryPayload;
 import com.villagemod.network.VillageSitesPayload;
+import com.villagemod.network.VillageSummaryPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.villagemod.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
@@ -42,5 +43,7 @@ public class VillageModClient implements ClientModInitializer {
                 (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.villageName(), payload.items()));
         ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE,
                 (payload, context) -> VillagePanels.receiveSites(payload));
+        ClientPlayNetworking.registerGlobalReceiver(VillageSummaryPayload.TYPE,
+                (payload, context) -> VillagePanels.receiveSummary(payload));
     }
 }

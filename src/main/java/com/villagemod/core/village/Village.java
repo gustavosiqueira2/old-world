@@ -35,10 +35,15 @@ public class Village {
     private final List<ConstructionSite> sites;
     @Nullable
     private UUID builder;
+    // O TIPO de cada morador ("man", "woman", "child"), para contar adultos e crianças mesmo
+    // quando os moradores estão longe e não estão carregados. Moradores sem tipo aqui (de vilas
+    // salvas antes disto) são descobertos quando o morador estiver carregado.
+    private final Map<UUID, String> residentKinds;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
-                   List<ConstructionSite> sites, @Nullable UUID builder) {
+                   List<ConstructionSite> sites, @Nullable UUID builder, Map<UUID, String> residentKinds) {
+        this.residentKinds = new HashMap<>(residentKinds);
         this.id = id;
         this.name = name;
         this.dimension = dimension;
@@ -152,11 +157,28 @@ public class Village {
         }
     }
 
+    // Morador novo com o tipo dele (SettlerKind.id(): "man", "woman", "child").
+    public void addResident(UUID resident, String kind) {
+        addResident(resident);
+        residentKinds.put(resident, kind);
+    }
+
+    public Map<UUID, String> residentKinds() {
+        return Collections.unmodifiableMap(residentKinds);
+    }
+
+    public void setResidentKind(UUID resident, String kind) {
+        if (residents.contains(resident)) {
+            residentKinds.put(resident, kind);
+        }
+    }
+
     // Devolve true se ele era morador (e foi removido).
     public boolean removeResident(UUID resident) {
         if (resident.equals(builder)) {
             builder = null; // o construtor morreu: outro morador assume as obras
         }
+        residentKinds.remove(resident);
         return residents.remove(resident);
     }
 

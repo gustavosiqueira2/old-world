@@ -75,7 +75,6 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.inventory_more", "+%s more kinds of items");
             translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
             translations.add("screen.villagemod.village_view.sites", "Constructions");
-            translations.add("screen.villagemod.village_view.panel_title", "%s · %s");
             translations.add("screen.villagemod.village_view.sites_empty", "No constructions.");
             translations.add("screen.villagemod.village_view.sites_more", "+%s more in the queue");
             translations.add("screen.villagemod.village_view.queued", "In the queue");
@@ -182,7 +181,6 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.inventory_more", "+%s tipos de item");
             translations.add("screen.villagemod.village_view.item_tooltip", "%s (%s)");
             translations.add("screen.villagemod.village_view.sites", "Construções");
-            translations.add("screen.villagemod.village_view.panel_title", "%s · %s");
             translations.add("screen.villagemod.village_view.sites_empty", "Nenhuma construção.");
             translations.add("screen.villagemod.village_view.sites_more", "+%s na fila");
             translations.add("screen.villagemod.village_view.queued", "Na fila");

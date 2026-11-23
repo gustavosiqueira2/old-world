@@ -256,8 +256,7 @@ public class IsometricViewScreen extends Screen {
             setFocused(null);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
-        // Nome da vila embaixo, acima das dicas (em cima ele ficava escondido atrás dos painéis).
-        graphics.centeredText(font, title, width / 2, height - 32, 0xFFFFFFFF);
+        // (O nome da vila fica no painel da vila, no canto superior esquerdo.)
         graphics.centeredText(font, Component.translatable("screen.villagemod.village_view.hint"), width / 2, height - 20, 0xFFCCCCCC);
 
         // Ícones por cima dos botões (um item desenhado ocupa 16x16; o botão tem 20x20)

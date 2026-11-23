@@ -81,7 +81,6 @@
   "screen.villagemod.village_view.missing": "Missing: %sx %s",
   "screen.villagemod.village_view.missing_more": "%s (+%s)",
   "screen.villagemod.village_view.no_builder": "No builder nearby - %s",
-  "screen.villagemod.village_view.panel_title": "%s · %s",
   "screen.villagemod.village_view.phase_building": "building",
   "screen.villagemod.village_view.phase_clearing": "clearing the ground",
   "screen.villagemod.village_view.phase_fetching": "fetching materials",

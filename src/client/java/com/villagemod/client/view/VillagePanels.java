@@ -4,7 +4,9 @@ import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.network.RequestVillageInventoryPayload;
 import com.villagemod.network.RequestVillageSitesPayload;
+import com.villagemod.network.RequestVillageSummaryPayload;
 import com.villagemod.network.VillageSitesPayload;
+import com.villagemod.network.VillageSummaryPayload;
 import com.villagemod.registry.ModRegistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -76,6 +78,8 @@ public final class VillagePanels {
     private static boolean materialsExpanded;
     // Dados recebidos do servidor (null = ainda esperando a primeira resposta).
     @Nullable
+    private static VillageSummaryPayload summary;
+    @Nullable
     private static Map<String, Integer> inventory;
     @Nullable
     private static VillageSitesPayload sites;
@@ -96,20 +100,21 @@ public final class VillagePanels {
             extract(graphics, client.font, graphics.guiWidth(), graphics.guiHeight(), false, -1, -1);
         });
 
-        // A cada segundo: se algum painel está visível (na visão ou fixado), pede dados novos.
-        //  - Na visão: os dados da vila da visão.
-        //  - Fora dela: os dados da vila ONDE O JOGADOR ESTÁ (id CURRENT = -1); o servidor
-        //    descobre qual é pela posição dele e responde (ou responde "nenhuma").
+        // A cada segundo, pede dados novos ao servidor:
+        //  - sempre o RESUMO (painel da vila): é ele que diz em qual vila o jogador está;
+        //  - o inventário e as obras, se esses painéis estiverem visíveis (na visão ou fixados).
+        // Na visão: os dados da vila da visão. Fora dela: da vila ONDE O JOGADOR ESTÁ (id CURRENT = -1);
+        // o servidor descobre qual é pela posição dele e responde (ou responde "nenhuma").
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean inView = isViewOpen(client);
-            boolean wantInventory = inView ? inventoryOpen : inventoryPinned;
-            boolean wantSites = inView ? sitesOpen : sitesPinned;
-            if (client.player == null || (!wantInventory && !wantSites) || (inView && villageId < 0)
-                    || --refreshTimer > 0) {
+            if (client.player == null || (inView && villageId < 0) || --refreshTimer > 0) {
                 return;
             }
             refreshTimer = REFRESH_TICKS;
+            boolean wantInventory = inView ? inventoryOpen : inventoryPinned;
+            boolean wantSites = inView ? sitesOpen : sitesPinned;
             int requested = inView ? villageId : RequestVillageSitesPayload.CURRENT;
+            ClientPlayNetworking.send(new RequestVillageSummaryPayload(requested));
             if (wantInventory) {
                 ClientPlayNetworking.send(new RequestVillageInventoryPayload(requested));
             }
@@ -147,6 +152,13 @@ public final class VillagePanels {
         inventory = items;
     }
 
+    public static void receiveSummary(VillageSummaryPayload payload) {
+        if (!acceptFrom(payload.villageId(), payload.villageName())) {
+            return;
+        }
+        summary = payload;
+    }
+
     public static void receiveSites(VillageSitesPayload payload) {
         if (!acceptFrom(payload.villageId(), payload.villageName())) {
             return;
@@ -167,6 +179,7 @@ public final class VillagePanels {
     private static void switchVillage(int id, String name) {
         if (id != villageId) {
             villageId = id;
+            summary = null;
             inventory = null;
             sites = null;
             refreshTimer = 0;
@@ -254,6 +267,7 @@ public final class VillagePanels {
         villageId = -1;
         villageName = "";
         inventoryOpen = inventoryPinned = sitesOpen = sitesPinned = false;
+        summary = null;
         inventory = null;
         sites = null;
     }
@@ -265,26 +279,57 @@ public final class VillagePanels {
     // ---- Desenho ----
 
     // Desenha os painéis. interactive = true na visão isométrica (alfinetes e tooltips com o mouse);
-    // false no HUD (só os fixados, sem mouse).
+    // false no HUD (painel da vila sempre que estiver numa vila + os painéis fixados, sem mouse).
     public static void extract(GuiGraphicsExtractor graphics, Font font, int width, int height,
                                boolean interactive, int mouseX, int mouseY) {
         inventoryPinArea = sitesPinArea = materialsToggleArea = null;
         if (villageId < 0) {
             return;
         }
+        // Painel da vila no canto superior esquerdo; o inventário fica logo abaixo dele.
+        int belowHeader = PANEL_MARGIN;
+        if (summary != null && summary.villageId() == villageId) {
+            belowHeader = extractVillageHeader(graphics, font) + 4;
+        }
         if (interactive ? inventoryOpen : inventoryPinned) {
-            extractInventoryPanel(graphics, font, interactive, mouseX, mouseY);
+            extractInventoryPanel(graphics, font, belowHeader, interactive, mouseX, mouseY);
         }
         if (interactive ? sitesOpen : sitesPinned) {
             extractSitesPanel(graphics, font, width, interactive);
         }
     }
 
-    // Título do painel com o nome da vila: "Construções · Jatobá".
-    private static Component panelTitle(String key) {
-        return villageName.isEmpty()
-                ? Component.translatable(key)
-                : Component.translatable("screen.villagemod.village_view.panel_title", Component.translatable(key), villageName);
+    // PAINEL DA VILA: nome da vila e, com ÍCONES em vez de texto, quantos adultos e crianças moram nela.
+    // (Ícone de adulto = rosto de um homem; de criança = rosto de uma criança, um pouco menor.)
+    // Devolve a coordenada Y da borda de baixo, para o inventário ser desenhado logo abaixo.
+    private static int extractVillageHeader(GuiGraphicsExtractor graphics, Font font) {
+        String adults = String.valueOf(summary.adults());
+        String children = String.valueOf(summary.children());
+        int iconsWidth = 16 + 3 + font.width(adults) + 10 + 12 + 3 + font.width(children);
+        int panelWidth = Math.max(font.width(villageName), iconsWidth) + 14;
+        int panelHeight = 40;
+        int left = PANEL_MARGIN;
+        int top = PANEL_MARGIN;
+
+        graphics.nextStratum();
+        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xE0202020);
+        graphics.outline(left, top, panelWidth, panelHeight, 0xFF8B8B8B);
+        graphics.text(font, villageName, left + 7, top + 6, 0xFFFFE080);
+
+        int x = left + 7;
+        int iconTop = top + 18;
+        // Adulto: rosto 16x16 (recorte 8x8 em u=8, v=8 da textura do morador).
+        graphics.blit(RenderPipelines.GUI_TEXTURED, SettlerRenderer.textureFor(SettlerKind.MAN, 0),
+                x, iconTop, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
+        x += 16 + 3;
+        graphics.text(font, adults, x, iconTop + 4, 0xFFFFFFFF);
+        x += font.width(adults) + 10;
+        // Criança: rosto 12x12, alinhado embaixo (parece menor, como a criança).
+        graphics.blit(RenderPipelines.GUI_TEXTURED, SettlerRenderer.textureFor(SettlerKind.CHILD, 0),
+                x, iconTop + 4, 8.0f, 8.0f, 12, 12, 8, 8, 64, 64);
+        x += 12 + 3;
+        graphics.text(font, children, x, iconTop + 4, 0xFFFFFFFF);
+        return top + panelHeight;
     }
 
     // O alfinete: cinza quando solto, amarelo quando fixado.
@@ -315,7 +360,8 @@ public final class VillagePanels {
     }
 
     // Inventário: uma grade de slots no canto superior esquerdo, como a de um baú.
-    private static void extractInventoryPanel(GuiGraphicsExtractor graphics, Font font, boolean interactive, int mouseX, int mouseY) {
+    private static void extractInventoryPanel(GuiGraphicsExtractor graphics, Font font, int top,
+                                              boolean interactive, int mouseX, int mouseY) {
         // Transforma o mapa {id: quantidade} numa lista de ItemStacks para desenhar.
         List<ItemStack> stacks = new ArrayList<>();
         List<Integer> counts = new ArrayList<>();
@@ -333,10 +379,9 @@ public final class VillagePanels {
 
         int panelWidth = COLUMNS * SLOT + 14;
         int panelHeight = rows * SLOT + 34;
-        int left = PANEL_MARGIN;
-        int top = PANEL_MARGIN;
+        int left = PANEL_MARGIN; // "top" vem de fora: logo abaixo do painel da vila
         inventoryPinArea = extractFrame(graphics, font, left, top, panelWidth, panelHeight,
-                panelTitle("screen.villagemod.village_view.inventory"), inventoryPinned, interactive);
+                Component.translatable("screen.villagemod.village_view.inventory"), inventoryPinned, interactive);
 
         int gridLeft = left + 7;
         int gridTop = top + 18;
@@ -390,7 +435,7 @@ public final class VillagePanels {
         int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
         int top = PANEL_MARGIN;                               // presa em cima
         sitesPinArea = extractFrame(graphics, font, left, top, SITES_PANEL_WIDTH, panelHeight,
-                panelTitle("screen.villagemod.village_view.sites"), sitesPinned, interactive);
+                Component.translatable("screen.villagemod.village_view.sites"), sitesPinned, interactive);
 
         int rowTop = top + 18;
         if (sites == null) {

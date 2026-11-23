@@ -102,7 +102,7 @@ public class VillageMarkerBlock extends Block {
         SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
                 new BlockPos(x, y, z), EntitySpawnReason.MOB_SUMMONED, false, false);
         if (settler != null) {
-            villages(level).addResident(village, settler.getUUID());
+            villages(level).addResident(village, settler.getUUID(), settler.getKind().id());
         }
     }
 
