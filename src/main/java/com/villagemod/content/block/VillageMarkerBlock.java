@@ -67,7 +67,9 @@ public class VillageMarkerBlock extends Block {
             return;
         }
 
-        String name = VillageNames.randomName(ThreadLocalRandom.current());
+        // Nome que nenhuma outra vila do mundo tem.
+        String name = VillageNames.uniqueName(ThreadLocalRandom.current(),
+                villages(serverLevel).all().stream().map(Village::name).toList());
         Village village = villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
 
         // O primeiro baú da vila, em cima do marco, já ligado a ela.

@@ -1,5 +1,6 @@
 package com.villagemod.core.village;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -20,5 +21,22 @@ public final class VillageNames {
     // Assim esta classe não depende do "random" do Minecraft, e dá para testar com um gerador fixo.
     public static String randomName(RandomGenerator random) {
         return NAMES.get(random.nextInt(NAMES.size()));
+    }
+
+    // Sorteia um nome que NENHUMA vila do mundo usa ainda ("used" = nomes já usados), para não ter
+    // duas vilas com o mesmo nome (as mensagens do chat ficavam confusas). Se todos os nomes já foram
+    // usados, junta um número: "Ipê 2", "Ipê 3"...
+    public static String uniqueName(RandomGenerator random, Collection<String> used) {
+        List<String> free = NAMES.stream().filter(name -> !used.contains(name)).toList();
+        if (!free.isEmpty()) {
+            return free.get(random.nextInt(free.size()));
+        }
+        String base = randomName(random);
+        for (int n = 2; ; n++) {
+            String name = base + " " + n;
+            if (!used.contains(name)) {
+                return name;
+            }
+        }
     }
 }

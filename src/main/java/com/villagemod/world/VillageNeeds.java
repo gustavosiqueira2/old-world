@@ -29,6 +29,8 @@ public final class VillageNeeds {
     }
 
     private static final int INTERVAL = 20; // confere a hora a cada segundo
+    // O aviso de fome vai para quem está até esta distância além do raio da vila.
+    private static final int NEARBY_MESSAGE_RANGE = 64;
 
     public static void initialize() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -140,7 +142,12 @@ public final class VillageNeeds {
         if (!result.hungry().isEmpty()) {
             Component message = Component.translatable("message.villagemod.village_hungry",
                     village.name(), result.hungry().size(), village.residents().size());
-            level.players().forEach(player -> player.sendSystemMessage(message));
+            // Só para quem está PERTO da vila (dentro do raio + 64 blocos): antes ia para todos os
+            // jogadores da dimensão, e o aviso de uma vila distante parecia ser da vila onde o jogador estava.
+            double range = village.radius() + NEARBY_MESSAGE_RANGE;
+            level.players().stream()
+                    .filter(player -> player.distanceToSqr(village.x() + 0.5, player.getY(), village.z() + 0.5) <= range * range)
+                    .forEach(player -> player.sendSystemMessage(message));
         }
         return result;
     }
