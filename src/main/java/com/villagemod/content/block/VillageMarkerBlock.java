@@ -9,6 +9,12 @@ import com.villagemod.debug.VillageDebug;
 import com.villagemod.network.OpenVillageViewPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import com.villagemod.world.VillageSavedData;
+import com.villagemod.core.construction.BlueprintLibrary;
+import com.villagemod.core.construction.BuildingPlanner;
+import com.villagemod.world.ConstructionPlans;
+import com.villagemod.world.VillageChests;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +23,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -27,6 +34,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -59,11 +70,16 @@ public class VillageMarkerBlock extends Block {
         Village village = villages(serverLevel).found(name, dimensionId(serverLevel), pos.getX(), pos.getY(), pos.getZ());
 
         // O primeiro baú da vila, em cima do marco, já ligado a ela.
-        placeVillageChest(serverLevel, village, pos, placer);
+        BlockPos chestPos = placeVillageChest(serverLevel, village, pos, placer);
 
         // Os primeiros moradores chegam junto com a fundação.
         for (int i = 0; i < FOUNDING_SETTLERS; i++) {
             spawnResident(serverLevel, village, pos);
+        }
+
+        // Kit inicial: o baú já vem com o material da primeira casa.
+        if (chestPos != null) {
+            fillStarterChest(serverLevel, village, chestPos);
         }
 
         VillageDebug.refresh(serverLevel.getServer()); // atualiza o desenho de quem está com o debug ligado
@@ -74,10 +90,12 @@ public class VillageMarkerBlock extends Block {
 
     // Coloca um baú no bloco de cima do marco e liga ele à vila.
     // Se o espaço estiver ocupado (por exemplo, o marco foi colocado embaixo de um teto), não coloca.
-    private static void placeVillageChest(ServerLevel level, Village village, BlockPos marker, @Nullable LivingEntity placer) {
+    // Devolve a posição do baú, ou null se não deu para colocar.
+    @Nullable
+    private static BlockPos placeVillageChest(ServerLevel level, Village village, BlockPos marker, @Nullable LivingEntity placer) {
         BlockPos chestPos = marker.above();
         if (!level.getBlockState(chestPos).canBeReplaced()) {
-            return;
+            return null;
         }
         BlockState chest = Blocks.CHEST.defaultBlockState();
         if (placer != null) {
@@ -86,6 +104,50 @@ public class VillageMarkerBlock extends Block {
         }
         level.setBlockAndUpdate(chestPos, chest);
         villages(level).addChest(village, new BlockCoord(chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+        return chestPos;
+    }
+
+    // Plantas que SEMPRE entram no kit inicial, além da primeira casa (pedido do usuário).
+    private static final List<String> STARTER_BLUEPRINTS = List.of("villagemod:e_fac_bread"); // padaria
+
+    // Enche o baú com TODOS os itens das primeiras obras da vila:
+    //  - a primeira casa: pergunta ao mesmo BuildingPlanner que o VillagePlanner usa (com os moradores
+    //    que acabaram de chegar e nenhum prédio), então o kit combina com a casa que será construída,
+    //    mesmo se as plantas mudarem;
+    //  - as plantas da lista STARTER_BLUEPRINTS (a padaria).
+    // Se não couber tudo no baú, o resto cai no chão em cima dele.
+    private static void fillStarterChest(ServerLevel level, Village village, BlockPos chestPos) {
+        if (!(level.getBlockEntity(chestPos) instanceof Container chest)) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        List<String> blueprints = new ArrayList<>();
+        BuildingPlanner.next(
+                        village.residents().size(), List.of(), BlueprintLibrary.all(),
+                        id -> ConstructionPlans.get(server, id).map(ConstructionPlans.Plan::beds).orElse(0),
+                        building -> false)
+                .ifPresent(decision -> blueprints.add(decision.blueprint().id()));
+        blueprints.addAll(STARTER_BLUEPRINTS);
+
+        // Soma os itens de todas as plantas (LinkedHashMap mantém a ordem: casa primeiro).
+        Map<Item, Integer> kit = new LinkedHashMap<>();
+        for (String id : blueprints) {
+            ConstructionPlans.get(server, id).ifPresent(plan ->
+                    ConstructionPlans.totalNeeds(plan).forEach((item, amount) -> kit.merge(item, amount, Integer::sum)));
+        }
+
+        kit.forEach((item, amount) -> {
+            int stored = VillageChests.put(chest, item, amount);
+            // O que sobrou vai para o chão, em pilhas do tamanho máximo do item.
+            int left = amount - stored;
+            while (left > 0) {
+                ItemStack stack = new ItemStack(item);
+                int n = Math.min(left, stack.getMaxStackSize());
+                stack.setCount(n);
+                Block.popResource(level, chestPos.above(), stack);
+                left -= n;
+            }
+        });
     }
 
     // Faz nascer um morador num lugar aleatório perto do marco, já como morador da vila.

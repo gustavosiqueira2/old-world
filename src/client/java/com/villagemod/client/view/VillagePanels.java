@@ -1,6 +1,9 @@
 package com.villagemod.client.view;
 
 import com.villagemod.client.render.SettlerRenderer;
+import com.villagemod.core.need.NeedReport;
+import com.villagemod.core.need.NeedStatus;
+import com.villagemod.core.need.NeedType;
 import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.work.WorkTask;
 import com.villagemod.network.RequestVillageInventoryPayload;
@@ -12,6 +15,7 @@ import com.villagemod.network.VillageResidentsPayload;
 import com.villagemod.network.VillageSummaryPayload;
 import com.villagemod.network.VillageTasksPayload;
 import com.villagemod.registry.ModItems;
+import com.villagemod.world.VillageNeeds;
 import com.villagemod.registry.ModRegistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -34,7 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// Os PAINÉIS da vila (inventário, tarefas e moradores): o estado, os dados e o desenho.
+// Os PAINÉIS da vila (inventário, tarefas, moradores e necessidades): o estado, os dados e o desenho.
 //
 // Fica separado da IsometricViewScreen porque os painéis aparecem em DOIS lugares:
 //  - dentro da visão isométrica (abertos pelos botões), onde dá para clicar neles;
@@ -66,6 +70,8 @@ public final class VillagePanels {
     // Moradores
     private static final int RESIDENTS_PANEL_WIDTH = 176;
     private static final int RESIDENT_ROW_HEIGHT = 20;
+    // Necessidades (mesma largura das tarefas: ficam uma em cima da outra, na coluna da direita)
+    private static final int NEED_ROW_HEIGHT = 22;
     // Dados novos do servidor a cada 1 segundo, enquanto algum painel estiver visível.
     private static final int REFRESH_TICKS = 20;
 
@@ -78,6 +84,17 @@ public final class VillagePanels {
 
     static ItemStack residentsIcon() {
         return new ItemStack(ModItems.SETTLER_SPAWN_EGG);
+    }
+
+    static ItemStack needsIcon() {
+        return new ItemStack(Items.BREAD);
+    }
+
+    // O ícone de cada necessidade no painel.
+    private static ItemStack needIcon(NeedType type) {
+        return switch (type) {
+            case FOOD -> new ItemStack(Items.BREAD);
+        };
     }
 
     // ---- Estado ----
@@ -95,6 +112,8 @@ public final class VillagePanels {
     private static boolean tasksPinned;
     private static boolean residentsOpen;
     private static boolean residentsPinned;
+    private static boolean needsOpen;
+    private static boolean needsPinned;
     // Tarefas com a lista de materiais aberta (pela chave da tarefa).
     private static final Set<String> expandedTasks = new HashSet<>();
     // Dados recebidos do servidor (null = ainda esperando a primeira resposta).
@@ -109,7 +128,7 @@ public final class VillagePanels {
     private static int refreshTimer;
 
     // Áreas clicáveis desenhadas no último quadro.
-    private enum ClickKind { INVENTORY_PIN, TASKS_PIN, RESIDENTS_PIN, PRIORITY, MATERIALS }
+    private enum ClickKind { INVENTORY_PIN, TASKS_PIN, RESIDENTS_PIN, NEEDS_PIN, PRIORITY, MATERIALS }
 
     // Uma área clicável: retângulo (x, y, largura, altura), o que ela faz, e de qual tarefa é (se for).
     private record ClickArea(int x, int y, int width, int height, ClickKind kind, String taskKey, int priority) {
@@ -132,6 +151,7 @@ public final class VillagePanels {
 
         // A cada segundo, pede dados novos ao servidor:
         //  - sempre o RESUMO (painel da vila): é ele que diz em qual vila o jogador está;
+        //    (as necessidades vêm junto com ele);
         //  - inventário, tarefas e moradores, se esses painéis estiverem visíveis (na visão ou fixados).
         // Na visão: os dados da vila da visão. Fora dela: da vila ONDE O JOGADOR ESTÁ (id CURRENT = -1);
         // o servidor descobre qual é pela posição dele e responde (ou responde "nenhuma").
@@ -167,6 +187,7 @@ public final class VillagePanels {
         inventoryOpen |= inventoryPinned;
         tasksOpen |= tasksPinned;
         residentsOpen |= residentsPinned;
+        needsOpen |= needsPinned;
         refreshTimer = 0;
     }
 
@@ -240,6 +261,10 @@ public final class VillagePanels {
         return residentsOpen;
     }
 
+    public static boolean needsOpen() {
+        return needsOpen;
+    }
+
     // Abre/fecha. Fechar pelo botão também desafixa.
     public static void toggleInventory() {
         inventoryOpen = !inventoryOpen;
@@ -271,6 +296,14 @@ public final class VillagePanels {
         }
     }
 
+    // Os dados das necessidades vêm no resumo, que é pedido sempre: não precisa pedir nada aqui.
+    public static void toggleNeeds() {
+        needsOpen = !needsOpen;
+        if (!needsOpen) {
+            needsPinned = false;
+        }
+    }
+
     // Abre/fecha a lista de materiais de TODAS as tarefas que têm materiais (usado pelos testes).
     public static void toggleAllMaterials() {
         if (!expandedTasks.isEmpty()) {
@@ -295,6 +328,10 @@ public final class VillagePanels {
             residentsOpen = false;
             closed = true;
         }
+        if (needsOpen && !needsPinned) {
+            needsOpen = false;
+            closed = true;
+        }
         return closed;
     }
 
@@ -309,6 +346,7 @@ public final class VillagePanels {
                 case INVENTORY_PIN -> inventoryPinned = !inventoryPinned;
                 case TASKS_PIN -> tasksPinned = !tasksPinned;
                 case RESIDENTS_PIN -> residentsPinned = !residentsPinned;
+                case NEEDS_PIN -> needsPinned = !needsPinned;
                 case MATERIALS -> {
                     if (!expandedTasks.remove(area.taskKey())) {
                         expandedTasks.add(area.taskKey());
@@ -331,6 +369,7 @@ public final class VillagePanels {
         villageId = -1;
         villageName = "";
         inventoryOpen = inventoryPinned = tasksOpen = tasksPinned = residentsOpen = residentsPinned = false;
+        needsOpen = needsPinned = false;
         summary = null;
         inventory = null;
         tasks = null;
@@ -359,26 +398,36 @@ public final class VillagePanels {
         if (interactive ? residentsOpen : residentsPinned) {
             extractResidentsPanel(graphics, font, nextTop, height, interactive);
         }
-        // Coluna da DIREITA: tarefas.
+        // Coluna da DIREITA, de cima para baixo: necessidades, tarefas.
+        int rightTop = PANEL_MARGIN;
+        if (interactive ? needsOpen : needsPinned) {
+            rightTop = extractNeedsPanel(graphics, font, width, rightTop, interactive) + 4;
+        }
         if (interactive ? tasksOpen : tasksPinned) {
-            extractTasksPanel(graphics, font, width, height, interactive, mouseX, mouseY);
+            extractTasksPanel(graphics, font, width, rightTop, height, interactive, mouseX, mouseY);
         }
     }
 
     // Silhuetas 9x9 (estilo dos ícones "person" do Google): adulto e criança.
     private static final Identifier PERSON_ICON = ModRegistry.id("textures/gui/person.png");
     private static final Identifier CHILD_ICON = ModRegistry.id("textures/gui/child.png");
+    // Bife 9x9 (o desenho da barra de fome, só que cinza como as silhuetas): total de comida.
+    private static final Identifier FOOD_ICON = ModRegistry.id("textures/gui/food.png");
     private static final int ICON_SIZE = 9;
 
     // PAINEL DA VILA, numa linha só: o nome da vila e, logo depois, ícones de silhueta com
-    // quantos adultos e crianças moram nela:   Jatobá   👤 2   🧒 1
+    // quantos adultos e crianças moram nela e o total de comida nos baús:   Jatobá   👤 2   🧒 1   🍴 12
+    // O número da comida tem a cor do estado (verde OK, laranja baixa, vermelho faltando).
     // Devolve a coordenada Y da borda de baixo, para o próximo painel ser desenhado logo abaixo.
     private static int extractVillageHeader(GuiGraphicsExtractor graphics, Font font) {
         String adults = String.valueOf(summary.adults());
         String children = String.valueOf(summary.children());
+        NeedReport food = findNeed(NeedType.FOOD);
+        String foodText = food == null ? "" : String.valueOf(food.supply());
         int contentWidth = font.width(villageName) + 8
                 + ICON_SIZE + 2 + font.width(adults) + 6
-                + ICON_SIZE + 2 + font.width(children);
+                + ICON_SIZE + 2 + font.width(children)
+                + (food == null ? 0 : 6 + ICON_SIZE + 2 + font.width(foodText));
         int panelWidth = contentWidth + 14;
         int panelHeight = 20;
         int left = PANEL_MARGIN;
@@ -394,18 +443,36 @@ public final class VillagePanels {
         graphics.text(font, villageName, x, textY, 0xFFFFE080);
         x += font.width(villageName) + 8;
         x = extractIconCount(graphics, font, PERSON_ICON, adults, x, iconY, textY) + 6;
-        extractIconCount(graphics, font, CHILD_ICON, children, x, iconY, textY);
+        x = extractIconCount(graphics, font, CHILD_ICON, children, x, iconY, textY) + 6;
+        if (food != null) {
+            extractIconCount(graphics, font, FOOD_ICON, foodText, x, iconY, textY, statusColor(food.status()));
+        }
         return top + panelHeight;
+    }
+
+    // A necessidade pedida, montada com os números do resumo (null se o servidor não mandou).
+    private static NeedReport findNeed(NeedType type) {
+        for (VillageSummaryPayload.NeedInfo info : summary.needs()) {
+            if (NeedType.fromId(info.need()) == type) {
+                return new NeedReport(type, info.supply(), info.perDay());
+            }
+        }
+        return null;
     }
 
     // Um ícone de silhueta seguido do número. Devolve onde o próximo item pode começar.
     private static int extractIconCount(GuiGraphicsExtractor graphics, Font font, Identifier icon, String count,
                                         int x, int iconY, int textY) {
+        return extractIconCount(graphics, font, icon, count, x, iconY, textY, 0xFFFFFFFF);
+    }
+
+    private static int extractIconCount(GuiGraphicsExtractor graphics, Font font, Identifier icon, String count,
+                                        int x, int iconY, int textY, int color) {
         // blit da textura inteira (9x9), desenhada com 9x9 pixels.
         graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x, iconY, 0.0f, 0.0f,
                 ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
         x += ICON_SIZE + 2;
-        graphics.text(font, count, x, textY, 0xFFFFFFFF);
+        graphics.text(font, count, x, textY, color);
         return x + font.width(count);
     }
 
@@ -502,11 +569,10 @@ public final class VillagePanels {
     //                Faltam: 20x Arenito              (só se faltar)
     //                [+] Materiais (4)                (clicável; aberto, lista cada material)
     // O [5] é a PRIORIDADE: clique esquerdo +1, direito -1.
-    private static void extractTasksPanel(GuiGraphicsExtractor graphics, Font font, int width, int height,
+    private static void extractTasksPanel(GuiGraphicsExtractor graphics, Font font, int width, int top, int height,
                                           boolean interactive, int mouseX, int mouseY) {
         List<VillageTasksPayload.TaskInfo> list = tasks == null ? List.of() : tasks.tasks();
-        int left = width - TASKS_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
-        int top = PANEL_MARGIN;                               // presa em cima
+        int left = width - TASKS_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita ("top" vem de fora: abaixo das necessidades)
         int maxBottom = height - BOTTOM_RESERVED;
 
         // 1º passo: quantas tarefas cabem na tela (cada uma tem uma altura diferente).
@@ -667,6 +733,51 @@ public final class VillagePanels {
         return 0xFF54647E;
     }
 
+    // ---- Painel de NECESSIDADES (coluna da direita, em cima) ----
+    // Uma linha por necessidade:
+    //   (pão)  Comida                  Baixa
+    //          Estoque: 6 (para 2 dias)
+    // Os números vêm no resumo da vila; os dias e o estado são calculados aqui com o NeedReport do core.
+    // Devolve a coordenada Y da borda de baixo, para o painel de tarefas vir logo abaixo.
+    private static int extractNeedsPanel(GuiGraphicsExtractor graphics, Font font, int width, int top, boolean interactive) {
+        List<VillageSummaryPayload.NeedInfo> list = summary == null ? List.of() : summary.needs();
+        int left = width - TASKS_PANEL_WIDTH - PANEL_MARGIN;
+        int panelHeight = 22 + Math.max(list.size() * NEED_ROW_HEIGHT, 14);
+        extractFrame(graphics, font, left, top, TASKS_PANEL_WIDTH, panelHeight,
+                Component.translatable("screen.villagemod.village_view.needs"), needsPinned, interactive, ClickKind.NEEDS_PIN);
+
+        int y = top + 18;
+        if (summary == null) {
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.loading"), left + 7, y + 4, 0xFFAAAAAA);
+            return top + panelHeight;
+        }
+        int textLeft = left + 26;
+        int right = left + TASKS_PANEL_WIDTH - 6;
+        for (VillageSummaryPayload.NeedInfo info : list) {
+            NeedType type = NeedType.fromId(info.need());
+            if (type == null) {
+                continue; // necessidade que este cliente não conhece
+            }
+            NeedReport report = new NeedReport(type, info.supply(), info.perDay());
+            graphics.item(needIcon(type), left + 6, y + 1);
+            graphics.text(font, Component.translatable(type.nameKey()), textLeft, y + 1, 0xFFFFFFFF);
+            Component status = Component.translatable(report.status().nameKey());
+            graphics.text(font, status, right - font.width(status), y + 1, statusColor(report.status()));
+            graphics.text(font, Component.translatable("screen.villagemod.village_view.need_supply",
+                    report.supply(), VillageNeeds.daysText(report)), textLeft, y + 11, 0xFFAAAAAA);
+            y += NEED_ROW_HEIGHT;
+        }
+        return top + panelHeight;
+    }
+
+    private static int statusColor(NeedStatus status) {
+        return switch (status) {
+            case OK -> 0xFF7FD46A;      // verde
+            case LOW -> 0xFFE0A040;     // laranja
+            case MISSING -> 0xFFFF6060; // vermelho
+        };
+    }
+
     // ---- Painel de MORADORES (coluna da esquerda, abaixo do inventário) ----
     // Uma linha por morador: rosto, nome e o que está fazendo agora.
     private static void extractResidentsPanel(GuiGraphicsExtractor graphics, Font font, int top, int height,
@@ -698,7 +809,15 @@ public final class VillagePanels {
             Component name = away
                     ? Component.translatable("screen.villagemod.village_view.resident_away")
                     : Component.literal(resident.name());
-            graphics.text(font, font.substrByWidth(name, textWidth).getString(), left + 26, y + 1, away ? 0xFFAAAAAA : 0xFFFFFFFF);
+            // Com fome (não comeu na última refeição): aviso vermelho no fim da linha do nome.
+            int nameWidth = textWidth;
+            if (resident.hungry()) {
+                Component hungry = Component.translatable("screen.villagemod.village_view.hungry");
+                int hungryWidth = font.width(hungry);
+                graphics.text(font, hungry, left + RESIDENTS_PANEL_WIDTH - 6 - hungryWidth, y + 1, 0xFFFF6060);
+                nameWidth -= hungryWidth + 4;
+            }
+            graphics.text(font, font.substrByWidth(name, nameWidth).getString(), left + 26, y + 1, away ? 0xFFAAAAAA : 0xFFFFFFFF);
             graphics.text(font, font.substrByWidth(activityText(resident), textWidth).getString(), left + 26, y + 10,
                     "working".equals(resident.activity()) ? 0xFF7FD46A : 0xFFAAAAAA);
             y += RESIDENT_ROW_HEIGHT;

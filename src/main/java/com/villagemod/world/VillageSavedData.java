@@ -85,9 +85,15 @@ public class VillageSavedData extends SavedData {
             // Prédios prontos da H4.4 (opcional para mundos salvos antes dela).
             BUILDING_CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(Village::buildings),
             // H4.5: a vila constrói sozinha? (ligado por padrão, também nos mundos antigos)
-            Codec.BOOL.optionalFieldOf("auto_build", true).forGetter(Village::autoBuild)
-    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild) ->
-            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild)));
+            Codec.BOOL.optionalFieldOf("auto_build", true).forGetter(Village::autoBuild),
+            // H5.1: dias sem comer de cada morador ({"<uuid>": 2}) e o dia da última refeição.
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.INT).optionalFieldOf("hungry_days", Map.of())
+                    .forGetter(Village::hungryDays),
+            Codec.LONG.optionalFieldOf("last_meal_day", -1L).forGetter(Village::lastMealDay)
+    ).apply(instance, (id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild,
+                       hungryDays, lastMealDay) ->
+            new Village(id, name, dimension, x, y, z, radius, residents, chests, sites, kinds, buildings, autoBuild,
+                    hungryDays, lastMealDay)));
 
     // O arquivo inteiro: a lista de vilas e o próximo id.
     private static final Codec<VillageSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -222,6 +228,18 @@ public class VillageSavedData extends SavedData {
     // Liga/desliga a construção automática da vila (H4.5).
     public void setAutoBuild(Village village, boolean autoBuild) {
         village.setAutoBuild(autoBuild);
+        setDirty();
+    }
+
+    // ---- Refeição do dia (H5.1) ----
+
+    public void recordMeal(Village village, List<UUID> fed, List<UUID> hungry, long day) {
+        village.recordMeal(fed, hungry, day);
+        setDirty();
+    }
+
+    public void setLastMealDay(Village village, long day) {
+        village.setLastMealDay(day);
         setDirty();
     }
 

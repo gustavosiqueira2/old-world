@@ -45,11 +45,18 @@ public class Village {
     private final List<Building> buildings;
     // A vila escolhe e começa obras sozinha (H4.5)? O jogador pode desligar com /village autobuild false.
     private boolean autoBuild;
+    // H5.1: há quantos dias cada morador está SEM COMER. Quem comeu na última refeição não aparece aqui.
+    private final Map<UUID, Integer> hungryDays;
+    // O dia (número do dia do mundo) da última refeição da vila. -1 = nunca (vila nova ou de antes da H5.1).
+    private long lastMealDay;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<UUID> residents, List<VillageChest> chests,
                    List<ConstructionSite> sites, Map<UUID, String> residentKinds,
-                   List<Building> buildings, boolean autoBuild) {
+                   List<Building> buildings, boolean autoBuild,
+                   Map<UUID, Integer> hungryDays, long lastMealDay) {
+        this.hungryDays = new HashMap<>(hungryDays);
+        this.lastMealDay = lastMealDay;
         this.autoBuild = autoBuild;
         this.buildings = new ArrayList<>(buildings);
         this.residentKinds = new HashMap<>(residentKinds);
@@ -83,6 +90,31 @@ public class Village {
 
     public void setAutoBuild(boolean autoBuild) {
         this.autoBuild = autoBuild;
+    }
+
+    // ---- Refeição do dia (H5.1) ----
+
+    public Map<UUID, Integer> hungryDays() {
+        return Collections.unmodifiableMap(hungryDays);
+    }
+
+    public boolean isHungry(UUID resident) {
+        return hungryDays.getOrDefault(resident, 0) > 0;
+    }
+
+    public long lastMealDay() {
+        return lastMealDay;
+    }
+
+    public void setLastMealDay(long day) {
+        this.lastMealDay = day;
+    }
+
+    // Guarda o resultado da refeição: quem comeu volta a 0 dias com fome; quem não comeu, +1.
+    public void recordMeal(List<UUID> fed, List<UUID> hungry, long day) {
+        fed.forEach(hungryDays::remove);
+        hungry.forEach(resident -> hungryDays.merge(resident, 1, Integer::sum));
+        lastMealDay = day;
     }
 
     public List<Building> buildings() {
@@ -237,6 +269,7 @@ public class Village {
             assignments = Map.copyOf(copy);
         }
         residentKinds.remove(resident);
+        hungryDays.remove(resident);
         return residents.remove(resident);
     }
 

@@ -229,7 +229,8 @@ public class SettlerEntity extends PathfinderMob {
         return this.entityData.get(VARIANT);
     }
 
-    private void setKind(SettlerKind kind) {
+    // Público para os testes automáticos escolherem o tipo (o sorteio pode dar criança, que não trabalha).
+    public void setKind(SettlerKind kind) {
         this.entityData.set(KIND, kind.ordinal());
         // SCALE é um atributo do jogo que aumenta ou diminui o mob inteiro (desenho e colisão).
         this.getAttribute(Attributes.SCALE).setBaseValue(kind.scale());

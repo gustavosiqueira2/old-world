@@ -17,7 +17,9 @@ public record VillageResidentsPayload(int villageId, String villageName, List<Re
     //   name, kind, variant -> nome e aparência (para o rosto). Nome vazio = está longe (não carregado).
     //   activity            -> "working", "idle", "sleeping", "gathering", "child" ou "away"
     //   taskType, taskLabel -> a tarefa dele, se estiver trabalhando: "build" + a planta ("villagemod:small_house")
-    public record ResidentInfo(String name, String kind, int variant, String activity, String taskType, String taskLabel) {
+    //   hungry              -> não comeu na última refeição da vila (H5.1)
+    public record ResidentInfo(String name, String kind, int variant, String activity, String taskType, String taskLabel,
+                               boolean hungry) {
 
         public static final StreamCodec<RegistryFriendlyByteBuf, ResidentInfo> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, ResidentInfo::name,
@@ -26,6 +28,7 @@ public record VillageResidentsPayload(int villageId, String villageName, List<Re
                 ByteBufCodecs.STRING_UTF8, ResidentInfo::activity,
                 ByteBufCodecs.STRING_UTF8, ResidentInfo::taskType,
                 ByteBufCodecs.STRING_UTF8, ResidentInfo::taskLabel,
+                ByteBufCodecs.BOOL, ResidentInfo::hungry,
                 ResidentInfo::new);
     }
 

@@ -1,5 +1,7 @@
 package com.villagemod.command;
 
+import com.villagemod.core.need.NeedReport;
+import com.villagemod.world.VillageNeeds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -79,6 +81,13 @@ public final class VillageCommand {
 
         source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.header",
                 village.id(), village.name(), village.residents().size(), village.chests().size()), false);
+
+        // Necessidades (H5.1): "  Comida: baixa (estoque 6, para 2 dias)".
+        for (NeedReport report : VillageNeeds.reports(village)) {
+            source.sendSuccess(() -> Component.translatable("command.villagemod.village.info.need",
+                    Component.translatable(report.type().nameKey()), Component.translatable(report.status().nameKey()),
+                    report.supply(), VillageNeeds.daysText(report)), false);
+        }
 
         // Prédios prontos (H4.4): "  Casa de Teste (nível 1) em 10, 64, -3".
         if (!village.buildings().isEmpty()) {

@@ -10,6 +10,7 @@ import com.villagemod.registry.ModItems;
 import com.villagemod.registry.ModNetworking;
 import com.villagemod.world.BlueprintLoader;
 import com.villagemod.world.ConstructionPlans;
+import com.villagemod.world.VillageNeeds;
 import com.villagemod.world.VillagePlanner;
 import com.villagemod.world.VillageWork;
 import com.villagemod.world.VillageChestScanner;
@@ -39,5 +40,6 @@ public class VillageMod implements ModInitializer {
         ConstructionPlans.initialize(); // obras: limpa o cache de planos no /reload
         VillageWork.initialize(); // quadro de tarefas: reparte o trabalho entre os moradores a cada segundo
         VillagePlanner.initialize(); // a vila escolhe a próxima obra sozinha, a cada 30 segundos
+        VillageNeeds.initialize(); // necessidades: a refeição do dia, na hora da reunião
     }
 }

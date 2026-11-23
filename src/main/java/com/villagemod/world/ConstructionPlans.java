@@ -227,6 +227,16 @@ public final class ConstructionPlans {
         return needs;
     }
 
+    // TODOS os itens que a planta gasta, sem olhar o mundo (como se nada estivesse pronto).
+    // Usado no "kit inicial" do baú da vila, na fundação.
+    public static Map<Item, Integer> totalNeeds(Plan plan) {
+        Map<Item, Integer> needs = new LinkedHashMap<>();
+        for (Step step : plan.buildOrder()) {
+            BuildMaterials.requiredItem(step.state()).ifPresent(item -> needs.merge(item, 1, Integer::sum));
+        }
+        return needs;
+    }
+
     // Planta que existe? (Usado pelo comando para avisar erros antes de criar a obra.)
     public static boolean exists(MinecraftServer server, Blueprint blueprint) {
         return get(server, blueprint.id()).isPresent();

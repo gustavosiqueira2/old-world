@@ -70,6 +70,8 @@ public class IsometricViewScreen extends Screen {
     private Button tasksButton;
     @Nullable
     private Button residentsButton;
+    @Nullable
+    private Button needsButton;
 
     // O que precisamos guardar para devolver tudo como estava ao sair.
     @Nullable
@@ -108,6 +110,10 @@ public class IsometricViewScreen extends Screen {
 
     public void toggleResidents() {
         VillagePanels.toggleResidents();
+    }
+
+    public void toggleNeeds() {
+        VillagePanels.toggleNeeds();
     }
 
     public void toggleMaterials() {
@@ -153,6 +159,10 @@ public class IsometricViewScreen extends Screen {
         residentsButton = addRenderableWidget(Button.builder(Component.empty(), button -> VillagePanels.toggleResidents())
                 .bounds(8 + (BUTTON_SIZE + 4) * 2, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
                 .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.residents_button")))
+                .build());
+        needsButton = addRenderableWidget(Button.builder(Component.empty(), button -> VillagePanels.toggleNeeds())
+                .bounds(8 + (BUTTON_SIZE + 4) * 3, height - BUTTON_SIZE - 8, BUTTON_SIZE, BUTTON_SIZE)
+                .tooltip(Tooltip.create(Component.translatable("screen.villagemod.village_view.needs_button")))
                 .build());
     }
 
@@ -288,18 +298,25 @@ public class IsometricViewScreen extends Screen {
         // Depois de um clique, o jogo deixa o botão "em foco" (com borda branca) para sempre.
         // Tiramos esse foco e desenhamos NOSSA borda branca só nos botões com painel aberto
         // (o foco não serviria: só um botão pode ter foco, e os dois painéis podem estar abertos juntos).
-        if (getFocused() == inventoryButton || getFocused() == tasksButton || getFocused() == residentsButton) {
+        if (getFocused() == inventoryButton || getFocused() == tasksButton || getFocused() == residentsButton
+                || getFocused() == needsButton) {
             setFocused(null);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
         // (O nome da vila fica no painel da vila, no canto superior esquerdo.)
-        graphics.centeredText(font, Component.translatable("screen.villagemod.village_view.hint"), width / 2, height - 20, 0xFFCCCCCC);
+        // As dicas ficam centralizadas no espaço À DIREITA dos botões (centralizadas na tela inteira,
+        // elas passavam por baixo do 4º botão). Texto de 8px alinhado com o meio dos botões.
+        int hintLeft = needsButton.getX() + BUTTON_SIZE + 8;
+        int hintY = height - 8 - BUTTON_SIZE / 2 - 4;
+        graphics.centeredText(font, Component.translatable("screen.villagemod.village_view.hint"),
+                (hintLeft + width) / 2, hintY, 0xFFCCCCCC);
 
         // Ícones por cima dos botões (um item desenhado ocupa 16x16; o botão tem 20x20)
         // e a borda branca quando o painel daquele botão está aberto.
         extractButtonIcon(graphics, inventoryButton, chestIcon(), VillagePanels.inventoryOpen());
         extractButtonIcon(graphics, tasksButton, VillagePanels.constructionIcon(), VillagePanels.tasksOpen());
         extractButtonIcon(graphics, residentsButton, VillagePanels.residentsIcon(), VillagePanels.residentsOpen());
+        extractButtonIcon(graphics, needsButton, VillagePanels.needsIcon(), VillagePanels.needsOpen());
 
         VillagePanels.extract(graphics, font, width, height, true, mouseX, mouseY);
     }

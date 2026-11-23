@@ -84,6 +84,22 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.priority_tooltip", "Priority %s (click: +1, right-click: -1)");
             translations.add("screen.villagemod.village_view.residents", "Residents (%s)");
             translations.add("screen.villagemod.village_view.residents_button", "Residents");
+            // H5.1 necessidades
+            translations.add("screen.villagemod.village_view.needs", "Needs");
+            translations.add("screen.villagemod.village_view.needs_button", "Needs");
+            translations.add("screen.villagemod.village_view.need_supply", "Stock: %s (%s)");
+            translations.add("screen.villagemod.village_view.hungry", "Hungry");
+            translations.add("need.villagemod.food", "Food");
+            translations.add("need_status.villagemod.ok", "OK");
+            translations.add("need_status.villagemod.low", "Low");
+            translations.add("need_status.villagemod.missing", "Missing");
+            translations.add("need_days.villagemod.many", "enough for %s days");
+            translations.add("need_days.villagemod.one", "enough for 1 day");
+            translations.add("need_days.villagemod.less", "less than 1 day");
+            translations.add("need_days.villagemod.none", "nobody to feed");
+            translations.add("message.villagemod.village_hungry", "%s: %s of %s residents had nothing to eat today.");
+            translations.add("command.villagemod.village.info.need", "  %s: %s (stock %s, %s)");
+            translations.add("tag.item.villagemod.village_food", "Village Food");
             translations.add("screen.villagemod.village_view.residents_empty", "No residents.");
             translations.add("screen.villagemod.village_view.residents_more", "+%s more");
             translations.add("screen.villagemod.village_view.resident_away", "(far away)");
@@ -127,6 +143,7 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.small_house", "Small House");
             translations.add("blueprint.villagemod.test_house_1", "Test House (level 1)");
             translations.add("blueprint.villagemod.test_house_2", "Test House (level 2)");
+            translations.add("blueprint.villagemod.e_fac_bread", "Bakery");
             translations.add("command.villagemod.blueprints.empty", "No blueprints loaded.");
             translations.add("command.villagemod.blueprints.header", "Blueprints (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s");
@@ -222,6 +239,22 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.priority_tooltip", "Prioridade %s (clique: +1, botão direito: -1)");
             translations.add("screen.villagemod.village_view.residents", "Moradores (%s)");
             translations.add("screen.villagemod.village_view.residents_button", "Moradores");
+            // H5.1 necessidades
+            translations.add("screen.villagemod.village_view.needs", "Necessidades");
+            translations.add("screen.villagemod.village_view.needs_button", "Necessidades");
+            translations.add("screen.villagemod.village_view.need_supply", "Estoque: %s (%s)");
+            translations.add("screen.villagemod.village_view.hungry", "Com fome");
+            translations.add("need.villagemod.food", "Comida");
+            translations.add("need_status.villagemod.ok", "Ok");
+            translations.add("need_status.villagemod.low", "Baixa");
+            translations.add("need_status.villagemod.missing", "Faltando");
+            translations.add("need_days.villagemod.many", "para %s dias");
+            translations.add("need_days.villagemod.one", "para 1 dia");
+            translations.add("need_days.villagemod.less", "menos de 1 dia");
+            translations.add("need_days.villagemod.none", "ninguém para alimentar");
+            translations.add("message.villagemod.village_hungry", "%s: %s de %s moradores ficaram sem comer hoje.");
+            translations.add("command.villagemod.village.info.need", "  %s: %s (estoque %s, %s)");
+            translations.add("tag.item.villagemod.village_food", "Comida da Vila");
             translations.add("screen.villagemod.village_view.residents_empty", "Nenhum morador.");
             translations.add("screen.villagemod.village_view.residents_more", "+%s a mais");
             translations.add("screen.villagemod.village_view.resident_away", "(longe)");
@@ -262,6 +295,7 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.small_house", "Casa Pequena");
             translations.add("blueprint.villagemod.test_house_1", "Casa de Teste (nível 1)");
             translations.add("blueprint.villagemod.test_house_2", "Casa de Teste (nível 2)");
+            translations.add("blueprint.villagemod.e_fac_bread", "Padaria");
             translations.add("command.villagemod.blueprints.empty", "Nenhuma planta carregada.");
             translations.add("command.villagemod.blueprints.header", "Plantas (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s");

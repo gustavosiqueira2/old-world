@@ -3,6 +3,7 @@ package com.villagemod.test;
 import com.villagemod.client.view.IsometricViewScreen;
 import com.villagemod.content.entity.SettlerEntity;
 import com.villagemod.core.village.BlockCoord;
+import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.Village;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.registry.ModEntities;
@@ -61,7 +62,9 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 villages.setAutoBuild(village, false);
                 SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
                         new BlockPos(2, y, -3), EntitySpawnReason.MOB_SUMMONED, false, false);
-                villages.addResident(village, settler.getUUID());
+                // O tipo é sorteado ao nascer: 1 em 3 dá criança, que não trabalha e travava o teste.
+                settler.setKind(SettlerKind.MAN);
+                villages.addResident(village, settler.getUUID(), SettlerKind.MAN.id());
 
                 level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
                 villages.addChest(village, new BlockCoord(chestPos.getX(), chestPos.getY(), chestPos.getZ()));

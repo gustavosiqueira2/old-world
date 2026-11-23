@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 // Mexe nos baús DE VERDADE da vila (os itens reais, não a cópia do VillageChestScanner).
 // Só funciona com baús de chunks carregados: o construtor está perto, então eles estão.
@@ -62,6 +63,53 @@ public final class VillageChests {
             }
         }
         return totals;
+    }
+
+    // Quantos itens que passam no teste "matches" existem nos baús carregados da vila
+    // (ex.: todas as comidas, de qualquer tipo).
+    public static int count(ServerLevel level, Village village, Predicate<ItemStack> matches) {
+        int total = 0;
+        for (VillageChest chest : village.chests()) {
+            LoadedChest loaded = load(level, chest);
+            if (loaded == null) {
+                continue;
+            }
+            for (int slot = 0; slot < loaded.container().getContainerSize(); slot++) {
+                ItemStack stack = loaded.container().getItem(slot);
+                if (!stack.isEmpty() && matches.test(stack)) {
+                    total += stack.getCount();
+                }
+            }
+        }
+        return total;
+    }
+
+    // Tira até "amount" itens que passam no teste, de qualquer tipo, dos baús carregados da vila
+    // (na ordem dos baús e dos slots). Devolve quantos tirou.
+    public static int takeMatching(ServerLevel level, Village village, Predicate<ItemStack> matches, int amount) {
+        int taken = 0;
+        for (VillageChest chest : village.chests()) {
+            LoadedChest loaded = load(level, chest);
+            if (loaded == null) {
+                continue;
+            }
+            int before = taken;
+            for (int slot = 0; slot < loaded.container().getContainerSize() && taken < amount; slot++) {
+                ItemStack stack = loaded.container().getItem(slot);
+                if (!stack.isEmpty() && matches.test(stack)) {
+                    int n = Math.min(stack.getCount(), amount - taken);
+                    stack.shrink(n);
+                    taken += n;
+                }
+            }
+            if (taken > before) {
+                loaded.container().setChanged();
+            }
+            if (taken >= amount) {
+                break;
+            }
+        }
+        return taken;
     }
 
     // Tira até "amount" unidades de "item" do baú. Devolve quantas tirou.

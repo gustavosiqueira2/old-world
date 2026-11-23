@@ -20,6 +20,7 @@ import com.villagemod.network.VillageTasksPayload;
 import com.villagemod.world.ConstructionPlans;
 import com.villagemod.world.VillageChestScanner;
 import com.villagemod.world.VillageChests;
+import com.villagemod.world.VillageNeeds;
 import com.villagemod.world.VillageSavedData;
 import com.villagemod.world.VillageWork;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -61,7 +62,7 @@ public final class ModNetworking {
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageResidentsPayload.TYPE, RequestVillageResidentsPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SetTaskPriorityPayload.TYPE, SetTaskPriorityPayload.STREAM_CODEC);
 
-        // Resumo da vila (painel do canto superior esquerdo): nome, adultos e crianças.
+        // Resumo da vila (painel do canto superior esquerdo): nome, adultos e crianças; e as necessidades.
         ServerPlayNetworking.registerGlobalReceiver(RequestVillageSummaryPayload.TYPE, (payload, context) -> {
             Optional<Village> found = resolveVillage(context.player(), payload.villageId());
             if (found.isEmpty()) {
@@ -87,7 +88,12 @@ public final class ModNetworking {
                     adults++;
                 }
             }
-            ServerPlayNetworking.send(context.player(), new VillageSummaryPayload(village.id(), village.name(), adults, children));
+            // Necessidades (H5.1): calculadas pela cópia dos baús, que o VillageChestScanner atualiza.
+            List<VillageSummaryPayload.NeedInfo> needs = VillageNeeds.reports(village).stream()
+                    .map(report -> new VillageSummaryPayload.NeedInfo(report.type().id(), report.supply(), report.perDay()))
+                    .toList();
+            ServerPlayNetworking.send(context.player(),
+                    new VillageSummaryPayload(village.id(), village.name(), adults, children, needs));
         });
 
         // Atalho V: o SERVIDOR procura a vila onde o jogador está. Se achar, manda abrir a visão
@@ -212,7 +218,7 @@ public final class ModNetworking {
             if (!(entity instanceof SettlerEntity settler)) {
                 // Longe (não carregado): não dá para saber o nome; o tipo vem do que a vila guardou.
                 String kind = village.residentKinds().getOrDefault(resident, SettlerKind.MAN.id());
-                residents.add(new VillageResidentsPayload.ResidentInfo("", kind, 0, "away", "", ""));
+                residents.add(new VillageResidentsPayload.ResidentInfo("", kind, 0, "away", "", "", village.isHungry(resident)));
                 continue;
             }
             String task = village.taskOf(resident);
@@ -231,7 +237,8 @@ public final class ModNetworking {
             }
             residents.add(new VillageResidentsPayload.ResidentInfo(settler.getName().getString(), settler.getKind().id(),
                     settler.getVariant(), activity,
-                    site == null ? "" : TaskType.BUILD.id(), site == null ? "" : site.blueprintId()));
+                    site == null ? "" : TaskType.BUILD.id(), site == null ? "" : site.blueprintId(),
+                    village.isHungry(resident)));
         }
         ServerPlayNetworking.send(player, new VillageResidentsPayload(village.id(), village.name(), residents));
     }
