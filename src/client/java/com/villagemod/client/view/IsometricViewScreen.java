@@ -45,6 +45,8 @@ public class IsometricViewScreen extends Screen {
     private static final double MIN_ZOOM = 0.3;
     private static final double MAX_ZOOM = 1.5;
     private static final double ZOOM_STEP = 0.1;
+    // Giro lento: graus por tick (20 ticks por segundo). 2° = 40° por segundo, uma volta em 9 segundos.
+    private static final float ROTATION_SPEED = 2.0f;
 
     // Botões do canto inferior esquerdo.
     private static final int BUTTON_SIZE = 20;
@@ -58,7 +60,7 @@ public class IsometricViewScreen extends Screen {
     private static IsometricViewScreen active;
 
     private final OpenVillageViewPayload village;
-    private float yaw = 45.0f;       // de que lado a câmera olha (gira de 90 em 90 com as setas)
+    private float yaw = 45.0f;       // de que lado a câmera olha (gira devagar segurando as setas ou A/D)
     private double zoom = 1.0;
     private double fov = TARGET_FOV;
 
@@ -144,8 +146,34 @@ public class IsometricViewScreen extends Screen {
                 .build());
     }
 
-    // Coloca a câmera no ângulo isométrico, olhando para o marco.
+    // Coloca a câmera no ângulo isométrico, olhando para o marco, DE UMA VEZ (sem deslizar).
+    // Usado ao abrir a visão, no zoom e ao redimensionar a janela.
     private void updateCamera() {
+        placeCamera(false);
+    }
+
+    // Roda 20 vezes por segundo. Com a seta (ou A/D) SEGURADA, gira a câmera um pouquinho por tick.
+    @Override
+    public void tick() {
+        super.tick();
+        if (camera == null) {
+            return;
+        }
+        // Antes de mexer: a posição atual vira a "anterior". Entre um tick e outro, o Minecraft
+        // desenha o meio-termo entre a anterior e a nova (interpolação). É isso que deixa o giro
+        // suave, mesmo a rotação mudando só 20 vezes por segundo.
+        camera.setOldPosAndRot();
+        boolean left = InputConstants.isKeyDown(InputConstants.KEY_LEFT) || InputConstants.isKeyDown(InputConstants.KEY_A);
+        boolean right = InputConstants.isKeyDown(InputConstants.KEY_RIGHT) || InputConstants.isKeyDown(InputConstants.KEY_D);
+        if (left != right) { // só uma das duas (as duas juntas se anulam)
+            yaw += right ? ROTATION_SPEED : -ROTATION_SPEED;
+            placeCamera(true);
+        }
+    }
+
+    // smooth = false: teletransporta a câmera (snapTo também iguala a posição "anterior", sem deslizar).
+    // smooth = true: só muda a posição e a direção; a "anterior" (guardada no tick) faz a interpolação.
+    private void placeCamera(boolean smooth) {
         if (camera == null) {
             return;
         }
@@ -162,9 +190,16 @@ public class IsometricViewScreen extends Screen {
         double targetX = village.x() + 0.5;
         double targetY = village.y() + 0.5;
         double targetZ = village.z() + 0.5;
-        camera.snapTo(targetX - dirX * distance, targetY - dirY * distance, targetZ - dirZ * distance, yaw, PITCH);
-        // Sem isto, o jogo "desliza" a câmera da posição antiga até a nova (interpolação).
-        camera.setOldPosAndRot();
+        double x = targetX - dirX * distance;
+        double y = targetY - dirY * distance;
+        double z = targetZ - dirZ * distance;
+        if (smooth) {
+            camera.setPos(x, y, z);
+            camera.setYRot(yaw);
+            camera.setXRot(PITCH);
+        } else {
+            camera.snapTo(x, y, z, yaw, PITCH);
+        }
     }
 
     // Escolhe o FOV: o mais fechado possível (TARGET_FOV), desde que a câmera não precise ficar
@@ -209,17 +244,7 @@ public class IsometricViewScreen extends Screen {
         if (event.key() == InputConstants.KEY_ESCAPE && VillagePanels.closeUnpinned()) {
             return true;
         }
-        // Setas esquerda/direita: gira a vista 90°.
-        if (event.key() == InputConstants.KEY_LEFT) {
-            yaw -= 90.0f;
-            updateCamera();
-            return true;
-        }
-        if (event.key() == InputConstants.KEY_RIGHT) {
-            yaw += 90.0f;
-            updateCamera();
-            return true;
-        }
+        // (O giro com setas/A/D é feito no tick, enquanto a tecla estiver SEGURADA.)
         return super.keyPressed(event); // ESC e o resto: comportamento normal de tela
     }
 

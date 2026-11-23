@@ -69,7 +69,7 @@
   "resource.villagemod.stone": "Stone",
   "resource.villagemod.wood": "Wood",
   "screen.villagemod.village_view.builder": "%s - %s",
-  "screen.villagemod.village_view.hint": "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom",
+  "screen.villagemod.village_view.hint": "ESC: back  |  Hold arrows or A/D: rotate  |  Mouse wheel: zoom",
   "screen.villagemod.village_view.inventory": "Village inventory",
   "screen.villagemod.village_view.inventory_empty": "The village chests are empty.",
   "screen.villagemod.village_view.inventory_more": "+%s more kinds of items",

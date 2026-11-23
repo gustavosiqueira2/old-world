@@ -68,7 +68,7 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.settler_died", "%s, a settler of %s, has died.");
             translations.add("command.villagemod.village.debug.on", "Village debug ON: showing village borders.");
             translations.add("command.villagemod.village.debug.off", "Village debug OFF.");
-            translations.add("screen.villagemod.village_view.hint", "ESC: back  |  Left/Right arrows: rotate  |  Mouse wheel: zoom");
+            translations.add("screen.villagemod.village_view.hint", "ESC: back  |  Hold arrows or A/D: rotate  |  Mouse wheel: zoom");
             translations.add("screen.villagemod.village_view.inventory", "Village inventory");
             translations.add("screen.villagemod.village_view.loading", "Loading...");
             translations.add("screen.villagemod.village_view.inventory_empty", "The village chests are empty.");
@@ -174,7 +174,7 @@ public final class ModLanguageProvider {
             translations.add("message.villagemod.settler_died", "%s, morador de %s, morreu.");
             translations.add("command.villagemod.village.debug.on", "Debug de vilas LIGADO: mostrando os limites das vilas.");
             translations.add("command.villagemod.village.debug.off", "Debug de vilas DESLIGADO.");
-            translations.add("screen.villagemod.village_view.hint", "ESC: voltar  |  Setas esquerda/direita: girar  |  Roda do mouse: zoom");
+            translations.add("screen.villagemod.village_view.hint", "ESC: voltar  |  Segure as setas ou A/D: girar  |  Roda do mouse: zoom");
             translations.add("screen.villagemod.village_view.inventory", "Inventário da vila");
             translations.add("screen.villagemod.village_view.loading", "Carregando...");
             translations.add("screen.villagemod.village_view.inventory_empty", "Os baús da vila estão vazios.");
