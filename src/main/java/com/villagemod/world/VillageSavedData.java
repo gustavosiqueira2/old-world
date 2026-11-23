@@ -49,9 +49,11 @@ public class VillageSavedData extends SavedData {
             Codec.INT.fieldOf("y").forGetter(site -> site.origin().y()),
             Codec.INT.fieldOf("z").forGetter(site -> site.origin().z()),
             Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress),
-            Codec.INT.optionalFieldOf("priority", WorkTask.DEFAULT_PRIORITY).forGetter(ConstructionSite::priority)
-    ).apply(instance, (blueprint, x, y, z, progress, priority) ->
-            new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress, priority)));
+            Codec.INT.optionalFieldOf("priority", WorkTask.DEFAULT_PRIORITY).forGetter(ConstructionSite::priority),
+            // Saves antigos não tinham "started": essas obras já estavam andando, então contam como começadas.
+            Codec.BOOL.optionalFieldOf("started", true).forGetter(ConstructionSite::started)
+    ).apply(instance, (blueprint, x, y, z, progress, priority, started) ->
+            new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress, priority, started)));
 
     // Um prédio pronto (H4.4): {blueprint: "villagemod:test_house_1", x: .., y: .., z: ..}.
     private static final Codec<Building> BUILDING_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -199,10 +201,18 @@ public class VillageSavedData extends SavedData {
     // ---- Obras (H4.2) ----
 
     public ConstructionSite startConstruction(Village village, String blueprintId, BlockCoord origin) {
-        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY);
+        // Toda obra nova entra na fila SEM começar: o VillageWork começa quando houver 100% do material.
+        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY, false);
         village.addSite(site);
         setDirty();
         return site;
+    }
+
+    public void markStarted(ConstructionSite site) {
+        if (!site.started()) {
+            site.markStarted();
+            setDirty();
+        }
     }
 
     public void setProgress(ConstructionSite site, int progress) {

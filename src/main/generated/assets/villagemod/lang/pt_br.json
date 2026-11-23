@@ -1,4 +1,5 @@
 {
+  "block.villagemod.bread_oven": "Forno de Pão",
   "block.villagemod.ruby_block": "Bloco de Rubi",
   "block.villagemod.ruby_bricks": "Tijolos de Rubi",
   "block.villagemod.village_marker": "Marco da Vila",
@@ -19,7 +20,7 @@
   "command.villagemod.build.unknown_blueprint": "Planta desconhecida: %s. Use /village blueprints.",
   "command.villagemod.construct.not_in_village": "Essa posição não está dentro de nenhuma vila.",
   "command.villagemod.construct.started": "%s começou a construir: %s, em %s, %s, %s.",
-  "command.villagemod.plan.busy": "A vila já tem obra na fila; ela planeja a próxima quando a fila esvaziar.",
+  "command.villagemod.plan.busy": "Uma obra está esperando material; a vila planeja a próxima quando ela começar.",
   "command.villagemod.plan.disabled": "A construção automática está desligada nesta vila (/village autobuild true).",
   "command.villagemod.plan.no_space": "A vila quer construir, mas não achou um terreno livre, plano e seco.",
   "command.villagemod.plan.nothing": "A vila não precisa de nada agora (camas suficientes e nada para melhorar).",
@@ -130,6 +131,7 @@
   "screen.villagemod.village_view.residents_empty": "Nenhum morador.",
   "screen.villagemod.village_view.residents_more": "+%s a mais",
   "screen.villagemod.village_view.task_blocked": "Parada: falta material",
+  "screen.villagemod.village_view.task_queued": "Aguardando todo o material para começar",
   "screen.villagemod.village_view.tasks": "Tarefas (%s)",
   "screen.villagemod.village_view.tasks_button": "Tarefas",
   "screen.villagemod.village_view.tasks_empty": "Nenhuma tarefa.",

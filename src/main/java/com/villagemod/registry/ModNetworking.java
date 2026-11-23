@@ -195,7 +195,8 @@ public final class ModNetworking {
             UUID workerId = village.workerOf(site.taskKey());
             Entity worker = workerId == null ? null : level.getEntity(workerId);
             tasks.add(new VillageTasksPayload.TaskInfo(site.taskKey(), TaskType.BUILD.id(), site.priority(),
-                    site.isBlocked(level.getGameTime()), workerInfo(worker), site.status(), site.missing(),
+                    // Ainda não começou (esperando 100% do material) também aparece como parada.
+                    !site.started() || site.isBlocked(level.getGameTime()), workerInfo(worker), site.status(), site.missing(),
                     materials(level, village, site, worker),
                     new VillageTasksPayload.BuildInfo(site.blueprintId(), site.progress(), clearSteps, buildSteps)));
         }

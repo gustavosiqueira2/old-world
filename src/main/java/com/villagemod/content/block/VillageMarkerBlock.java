@@ -13,6 +13,8 @@ import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.construction.BuildingPlanner;
 import com.villagemod.world.ConstructionPlans;
 import com.villagemod.world.VillageChests;
+import com.villagemod.world.VillagePlanner;
+import com.villagemod.core.village.SettlerKind;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
@@ -47,8 +49,7 @@ import java.util.concurrent.ThreadLocalRandom;
 // As vilas ficam salvas no mundo pelo VillageSavedData (H3.1).
 public class VillageMarkerBlock extends Block {
 
-    // Quantos moradores nascem ao fundar a vila, e a que distância máxima do marco.
-    private static final int FOUNDING_SETTLERS = 3;
+    // A distância máxima do marco em que os primeiros moradores nascem.
     private static final int SPAWN_SPREAD = 4;
 
     public VillageMarkerBlock(Properties properties) {
@@ -72,10 +73,12 @@ public class VillageMarkerBlock extends Block {
         // O primeiro baú da vila, em cima do marco, já ligado a ela.
         BlockPos chestPos = placeVillageChest(serverLevel, village, pos, placer);
 
-        // Os primeiros moradores chegam junto com a fundação.
-        for (int i = 0; i < FOUNDING_SETTLERS; i++) {
-            spawnResident(serverLevel, village, pos);
-        }
+        // Os primeiros moradores chegam junto com a fundação: SEMPRE 2 adultos (homem ou mulher,
+        // sorteado) e 1 criança. Assim toda vila tem 2 construtores desde o começo.
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        spawnResident(serverLevel, village, pos, random.nextBoolean() ? SettlerKind.MAN : SettlerKind.WOMAN);
+        spawnResident(serverLevel, village, pos, random.nextBoolean() ? SettlerKind.MAN : SettlerKind.WOMAN);
+        spawnResident(serverLevel, village, pos, SettlerKind.CHILD);
 
         // Kit inicial: o baú já vem com o material da primeira casa.
         if (chestPos != null) {
@@ -86,6 +89,10 @@ public class VillageMarkerBlock extends Block {
 
         // Avisa todos os jogadores desta dimensão.
         broadcast(serverLevel, Component.translatable("message.villagemod.village_founded", name));
+
+        // A vila já escolhe as primeiras obras (sem esperar os 30 segundos do planejador).
+        // Com o kit do baú, a casa e a padaria começam juntas.
+        VillagePlanner.plan(serverLevel.getServer(), village);
     }
 
     // Coloca um baú no bloco de cima do marco e liga ele à vila.
@@ -151,7 +158,7 @@ public class VillageMarkerBlock extends Block {
     }
 
     // Faz nascer um morador num lugar aleatório perto do marco, já como morador da vila.
-    private static void spawnResident(ServerLevel level, Village village, BlockPos marker) {
+    private static void spawnResident(ServerLevel level, Village village, BlockPos marker, SettlerKind kind) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int x = marker.getX() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
         int z = marker.getZ() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
@@ -161,7 +168,10 @@ public class VillageMarkerBlock extends Block {
 
         // spawn(...) cria a entidade, chama o finalizeSpawn (onde ele sorteia nome e tipo),
         // roda a nossa função (settler -> joinVillage) e só então coloca ele no mundo.
-        SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> s.joinVillage(village),
+        SettlerEntity settler = ModEntities.SETTLER.spawn(level, s -> {
+                    s.assignKind(kind); // o tipo da fundação (2 adultos + 1 criança), não o sorteado
+                    s.joinVillage(village);
+                },
                 new BlockPos(x, y, z), EntitySpawnReason.MOB_SUMMONED, false, false);
         if (settler != null) {
             villages(level).addResident(village, settler.getUUID(), settler.getKind().id());

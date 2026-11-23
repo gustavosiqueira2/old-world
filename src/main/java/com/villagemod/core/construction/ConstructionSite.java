@@ -14,11 +14,14 @@ import java.util.Map;
 //                 mesma ordem (veja ConstructionPlans), então guardar só este número basta para
 //                 a obra continuar exatamente de onde parou depois de sair e voltar ao mundo.
 //  priority    -> prioridade da tarefa de construir esta obra, de 1 a 9 (o jogador muda no painel)
+//  started     -> a obra já COMEÇOU? Ela só começa quando os baús têm 100% do material que falta
+//                 (descontando o que as obras já começadas ainda vão gastar). Veja VillageWork.
 public class ConstructionSite {
     private final String blueprintId;
     private final BlockCoord origin;
     private int progress;
     private int priority;
+    private boolean started;
     // Faltou material: a obra fica TRAVADA até este momento (tempo do jogo, em ticks) e sai do quadro
     // de tarefas, para o trabalhador ir fazer outra coisa. NÃO é salvo (ao reabrir, tenta de novo).
     private long blockedUntil;
@@ -30,11 +33,20 @@ public class ConstructionSite {
     private String status = "";
     private Map<String, Integer> missing = Map.of();
 
-    public ConstructionSite(String blueprintId, BlockCoord origin, int progress, int priority) {
+    public ConstructionSite(String blueprintId, BlockCoord origin, int progress, int priority, boolean started) {
         this.blueprintId = blueprintId;
         this.origin = origin;
         this.progress = progress;
         this.priority = WorkTask.clampPriority(priority);
+        this.started = started;
+    }
+
+    public boolean started() {
+        return started;
+    }
+
+    public void markStarted() {
+        this.started = true;
     }
 
     // A chave da TAREFA desta obra: "build:villagemod:small_house@10,64,-3".

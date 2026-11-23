@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "villagemod:block/bread_oven",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "villagemod:block/bread_oven"
+    },
+    "facing=south": {
+      "model": "villagemod:block/bread_oven",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "villagemod:block/bread_oven",
+      "y": 270
+    }
+  }
+}

@@ -1,5 +1,6 @@
 package com.villagemod.registry;
 
+import com.villagemod.content.block.BreadOvenBlock;
 import com.villagemod.content.block.VillageMarkerBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -35,6 +36,14 @@ public final class ModBlocks {
                     .mapColor(MapColor.WOOD)
                     .strength(2.0f, 6.0f)
                     .sound(SoundType.WOOD));
+
+    // Forno de Pão: arenito com a boca de uma fornalha (dureza e som de arenito).
+    public static final BreadOvenBlock BREAD_OVEN = ModRegistry.registerBlock("bread_oven",
+            BreadOvenBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(0.8f) // igual ao arenito
+                    .sound(SoundType.STONE));
 
     // Chamado pelo VillageMod. Ele não precisa fazer nada: só de chamar este método,
     // o Java carrega a classe e roda os campos static acima, que registram os blocos.

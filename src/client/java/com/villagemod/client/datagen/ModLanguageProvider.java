@@ -31,6 +31,7 @@ public final class ModLanguageProvider {
             translations.add(ModItems.SILVER_COIN, "Silver Coin");
             translations.add(ModItems.GOLD_COIN, "Gold Coin");
             translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
+            translations.add(ModBlocks.BREAD_OVEN, "Bread Oven");
             translations.add(ModEntities.SETTLER, "Settler");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Settler Spawn Egg");
             translations.add(ModItems.BED_ASSIGNER, "Bed Assigner (test)");
@@ -81,6 +82,7 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.worker", "%s - %s");
             translations.add("screen.villagemod.village_view.no_worker", "Waiting for a free worker");
             translations.add("screen.villagemod.village_view.task_blocked", "Paused: missing materials");
+            translations.add("screen.villagemod.village_view.task_queued", "Waiting for all materials to start");
             translations.add("screen.villagemod.village_view.priority_tooltip", "Priority %s (click: +1, right-click: -1)");
             translations.add("screen.villagemod.village_view.residents", "Residents (%s)");
             translations.add("screen.villagemod.village_view.residents_button", "Residents");
@@ -161,7 +163,7 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.autobuild.on", "%s now chooses and starts its constructions on its own.");
             translations.add("command.villagemod.autobuild.off", "%s no longer starts constructions on its own (queued ones continue).");
             translations.add("command.villagemod.plan.disabled", "Automatic building is off in this village (/village autobuild true).");
-            translations.add("command.villagemod.plan.busy", "The village already has constructions queued; it plans the next one when the queue is empty.");
+            translations.add("command.villagemod.plan.busy", "A construction is waiting for materials; the village plans the next one when it starts.");
             translations.add("command.villagemod.plan.unloaded", "The village center is not loaded.");
             translations.add("command.villagemod.plan.nothing", "The village needs nothing right now (enough beds and nothing to upgrade).");
             translations.add("command.villagemod.plan.no_space", "The village wants to build, but found no free, flat and dry spot.");
@@ -188,6 +190,7 @@ public final class ModLanguageProvider {
             translations.add(ModItems.SILVER_COIN, "Moeda de Prata");
             translations.add(ModItems.GOLD_COIN, "Moeda de Ouro");
             translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
+            translations.add(ModBlocks.BREAD_OVEN, "Forno de Pão");
             translations.add(ModEntities.SETTLER, "Morador");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Ovo Gerador de Morador");
             translations.add(ModItems.BED_ASSIGNER, "Marcador de Cama (teste)");
@@ -236,6 +239,7 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.worker", "%s - %s");
             translations.add("screen.villagemod.village_view.no_worker", "Esperando um morador livre");
             translations.add("screen.villagemod.village_view.task_blocked", "Parada: falta material");
+            translations.add("screen.villagemod.village_view.task_queued", "Aguardando todo o material para começar");
             translations.add("screen.villagemod.village_view.priority_tooltip", "Prioridade %s (clique: +1, botão direito: -1)");
             translations.add("screen.villagemod.village_view.residents", "Moradores (%s)");
             translations.add("screen.villagemod.village_view.residents_button", "Moradores");
@@ -312,7 +316,7 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.autobuild.on", "%s agora escolhe e começa as obras sozinha.");
             translations.add("command.villagemod.autobuild.off", "%s não começa mais obras sozinha (as da fila continuam).");
             translations.add("command.villagemod.plan.disabled", "A construção automática está desligada nesta vila (/village autobuild true).");
-            translations.add("command.villagemod.plan.busy", "A vila já tem obra na fila; ela planeja a próxima quando a fila esvaziar.");
+            translations.add("command.villagemod.plan.busy", "Uma obra está esperando material; a vila planeja a próxima quando ela começar.");
             translations.add("command.villagemod.plan.unloaded", "O centro da vila não está carregado.");
             translations.add("command.villagemod.plan.nothing", "A vila não precisa de nada agora (camas suficientes e nada para melhorar).");
             translations.add("command.villagemod.plan.no_space", "A vila quer construir, mas não achou um terreno livre, plano e seco.");

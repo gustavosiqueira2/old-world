@@ -675,7 +675,10 @@ public final class VillagePanels {
 
         // Quem está nela e o que está fazendo; ou por que ninguém está.
         Component workerLine;
-        if (task.blocked()) {
+        if (task.blocked() && "queued".equals(task.status())) {
+            // Na fila, ainda não começou: só começa com 100% do material nos baús.
+            workerLine = Component.translatable("screen.villagemod.village_view.task_queued");
+        } else if (task.blocked()) {
             workerLine = Component.translatable("screen.villagemod.village_view.task_blocked");
         } else if (task.worker().present()) {
             workerLine = Component.translatable("screen.villagemod.village_view.worker", task.worker().name(),

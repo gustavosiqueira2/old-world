@@ -236,6 +236,13 @@ public class SettlerEntity extends PathfinderMob {
         this.getAttribute(Attributes.SCALE).setBaseValue(kind.scale());
     }
 
+    // Troca o tipo E sorteia um nome que combine com ele (o nome do finalizeSpawn era do tipo sorteado).
+    // Usado na fundação da vila, que sempre começa com 2 adultos e 1 criança.
+    public void assignKind(SettlerKind kind) {
+        setKind(kind);
+        setCustomName(Component.literal(SettlerNames.randomName(kind, ThreadLocalRandom.current())));
+    }
+
     // Chamado quando um jogador clica com o botão direito no morador.
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {

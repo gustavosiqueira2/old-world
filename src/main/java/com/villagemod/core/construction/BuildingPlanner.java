@@ -15,9 +15,12 @@ import java.util.function.ToIntFunction;
 // Regras, nesta ordem:
 //  1) FALTA CAMA? (mais moradores que camas nos prédios prontos) -> uma CASA nova de nível 1,
 //     a que tem mais camas (empate: ordem alfabética, para ser sempre a mesma).
-//  2) Dá para MELHORAR algum prédio? -> o de nível mais baixo (empate: o mais antigo).
-//  3) Algum prédio de TRABALHO e depois de ENFEITE (nível 1) que a vila ainda não tem? -> constrói um.
-//  4) Nada disso -> a vila está satisfeita.
+//  2) Algum prédio de TRABALHO (nível 1) que a vila ainda não tem? -> constrói um.
+//     Vem ANTES das melhorias (pedido do usuário): garantir a comida base (a padaria) é mais
+//     importante que aumentar a casa (que aumenta a população).
+//  3) Dá para MELHORAR algum prédio? -> o de nível mais baixo (empate: o mais antigo).
+//  4) Algum prédio de ENFEITE (nível 1) que a vila ainda não tem? -> constrói um.
+//  5) Nada disso -> a vila está satisfeita.
 public final class BuildingPlanner {
     private BuildingPlanner() {
     }
@@ -48,7 +51,13 @@ public final class BuildingPlanner {
             }
         }
 
-        // 2) Melhorias: o prédio de nível mais baixo primeiro (sort é estável: empate = o mais antigo).
+        // 2) Trabalho: a comida base vem antes de crescer.
+        Optional<Blueprint> work = missingLevelOne(BuildingCategory.WORK, buildings, blueprints);
+        if (work.isPresent()) {
+            return work.map(b -> new Decision(b, null));
+        }
+
+        // 3) Melhorias: o prédio de nível mais baixo primeiro (sort é estável: empate = o mais antigo).
         List<Building> byLevel = buildings.stream()
                 .sorted(Comparator.comparingInt(building -> BlueprintLibrary.get(building.blueprintId())
                         .map(Blueprint::level).orElse(Integer.MAX_VALUE)))
@@ -62,17 +71,18 @@ public final class BuildingPlanner {
             }
         }
 
-        // 3) Trabalho, depois enfeite: um de cada planta de nível 1 que a vila ainda não tem.
-        for (BuildingCategory category : List.of(BuildingCategory.WORK, BuildingCategory.DECORATION)) {
-            Optional<Blueprint> missing = blueprints.stream()
-                    .filter(b -> b.category() == category && b.level() == 1)
-                    .filter(b -> buildings.stream().noneMatch(building -> sameFamily(building.blueprintId(), b.id())))
-                    .min(Comparator.comparing(Blueprint::id));
-            if (missing.isPresent()) {
-                return missing.map(b -> new Decision(b, null));
-            }
-        }
-        return Optional.empty();
+        // 4) Enfeite.
+        return missingLevelOne(BuildingCategory.DECORATION, buildings, blueprints).map(b -> new Decision(b, null));
+    }
+
+    // Uma planta de nível 1 desta categoria que a vila ainda não tem (nem em nível maior).
+    // Empate: ordem alfabética, para ser sempre a mesma.
+    private static Optional<Blueprint> missingLevelOne(BuildingCategory category, List<Building> buildings,
+                                                       Collection<Blueprint> blueprints) {
+        return blueprints.stream()
+                .filter(b -> b.category() == category && b.level() == 1)
+                .filter(b -> buildings.stream().noneMatch(building -> sameFamily(building.blueprintId(), b.id())))
+                .min(Comparator.comparing(Blueprint::id));
     }
 
     // O prédio "buildingBlueprint" é a planta "levelOne" ou uma melhoria dela (nível 2, 3...)?

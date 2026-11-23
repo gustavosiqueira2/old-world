@@ -24,8 +24,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Map;
 
-// TESTE AUTOMÁTICO (H4.2 + logística): o construtor pega o material no baú da vila, constrói,
-// para quando falta material (e o painel mostra o que falta) e termina quando o material chega.
+// TESTE AUTOMÁTICO (H4.2 + logística): a obra NÃO COMEÇA sem 100% do material (o painel mostra o que
+// falta); quando o material chega, o construtor pega no baú da vila, constrói e termina.
 // Roda junto com os outros: .\gradlew runClientGameTest
 public class ConstructionClientGameTest implements FabricClientGameTest {
 
@@ -93,14 +93,18 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.waitTicks(5);
 
-            // Acelera e espera o construtor ficar SEM material (chegou no telhado).
-            world.getServer().runCommand("tick sprint 4000");
+            // Sem as lajes, a obra fica na fila SEM COMEÇAR. Acelera um pouco e confere que nada foi feito.
             world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
-                    .map(v -> !v.sites().isEmpty() && "waiting".equals(v.sites().get(0).status())).orElse(false), 3000);
-            world.getServer().runCommand("tick sprint stop");
+                    .map(v -> !v.sites().isEmpty() && "queued".equals(v.sites().get(0).status())).orElse(false), 100);
+            world.getServer().runCommand("tick sprint 600");
+            world.getServer().waitFor(server -> !server.tickRateManager().isSprinting(), 3000);
             world.getServer().runOnServer(server -> {
                 var site = VillageSavedData.get(server).findById(villageId).orElseThrow().sites().get(0);
-                System.out.println("[villagemod-test] waiting for materials, missing: " + site.missing());
+                System.out.println("[villagemod-test] queued, started=" + site.started() + " progress=" + site.progress()
+                        + " missing: " + site.missing());
+                if (site.started() || site.progress() != 0) {
+                    throw new AssertionError("Construction started without all materials: progress " + site.progress());
+                }
                 if (!Integer.valueOf(ROOF_SLABS).equals(site.missing().get("minecraft:oak_slab"))) {
                     throw new AssertionError("Expected 49 oak slabs missing, got " + site.missing());
                 }

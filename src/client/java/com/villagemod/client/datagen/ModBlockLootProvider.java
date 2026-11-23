@@ -20,5 +20,6 @@ public class ModBlockLootProvider extends FabricBlockLootSubProvider {
         dropSelf(ModBlocks.RUBY_BLOCK);
         dropSelf(ModBlocks.RUBY_BRICKS);
         dropSelf(ModBlocks.VILLAGE_MARKER);
+        dropSelf(ModBlocks.BREAD_OVEN);
     }
 }

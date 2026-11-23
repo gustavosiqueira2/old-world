@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.model.ModelTemplates;
+import net.minecraft.client.data.models.model.TexturedModel;
 
 // Gera os arquivos visuais: blockstate, modelo do bloco e client item (o modelo do item no inventário).
 public class ModModelProvider extends FabricModelProvider {
@@ -22,6 +23,9 @@ public class ModModelProvider extends FabricModelProvider {
         blocks.createTrivialCube(ModBlocks.RUBY_BLOCK);
         blocks.createTrivialCube(ModBlocks.RUBY_BRICKS);
         blocks.createTrivialCube(ModBlocks.VILLAGE_MARKER);
+        // Bloco com frente, igual à fornalha (modelo "orientable"): usa as texturas
+        // bread_oven_front, bread_oven_side e bread_oven_top, e gira conforme o FACING.
+        blocks.createHorizontallyRotatedBlock(ModBlocks.BREAD_OVEN, TexturedModel.ORIENTABLE_ONLY_TOP);
     }
 
     @Override

@@ -1,4 +1,5 @@
 {
+  "block.villagemod.bread_oven": "Bread Oven",
   "block.villagemod.ruby_block": "Ruby Block",
   "block.villagemod.ruby_bricks": "Ruby Bricks",
   "block.villagemod.village_marker": "Village Marker",
@@ -19,7 +20,7 @@
   "command.villagemod.build.unknown_blueprint": "Unknown blueprint: %s. Use /village blueprints.",
   "command.villagemod.construct.not_in_village": "That position is not inside any village.",
   "command.villagemod.construct.started": "%s started building a %s at %s, %s, %s.",
-  "command.villagemod.plan.busy": "The village already has constructions queued; it plans the next one when the queue is empty.",
+  "command.villagemod.plan.busy": "A construction is waiting for materials; the village plans the next one when it starts.",
   "command.villagemod.plan.disabled": "Automatic building is off in this village (/village autobuild true).",
   "command.villagemod.plan.no_space": "The village wants to build, but found no free, flat and dry spot.",
   "command.villagemod.plan.nothing": "The village needs nothing right now (enough beds and nothing to upgrade).",
@@ -130,6 +131,7 @@
   "screen.villagemod.village_view.residents_empty": "No residents.",
   "screen.villagemod.village_view.residents_more": "+%s more",
   "screen.villagemod.village_view.task_blocked": "Paused: missing materials",
+  "screen.villagemod.village_view.task_queued": "Waiting for all materials to start",
   "screen.villagemod.village_view.tasks": "Tasks (%s)",
   "screen.villagemod.village_view.tasks_button": "Tasks",
   "screen.villagemod.village_view.tasks_empty": "No tasks.",
