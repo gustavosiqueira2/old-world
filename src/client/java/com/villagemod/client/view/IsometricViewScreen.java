@@ -65,6 +65,7 @@ public class IsometricViewScreen extends Screen {
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 6;
     private static final int BUTTON_SIZE = 20;
+    private static final int PANEL_MARGIN = 8;   // distância da janela até a borda da tela
     private static final ItemStack CHEST_ICON = new ItemStack(Items.CHEST);
     private boolean inventoryOpen;
     @Nullable
@@ -256,7 +257,7 @@ public class IsometricViewScreen extends Screen {
         }
     }
 
-    // A janela de inventário: uma grade de slots no meio da tela, como a de um baú.
+    // A janela de inventário: uma grade de slots no canto superior esquerdo, como a de um baú.
     private void extractInventoryPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         // Transforma o mapa {id: quantidade} numa lista de ItemStacks para desenhar.
         List<ItemStack> stacks = new ArrayList<>();
@@ -273,11 +274,11 @@ public class IsometricViewScreen extends Screen {
         int shown = Math.min(stacks.size(), COLUMNS * MAX_ROWS);
         int rows = Math.max(1, (shown + COLUMNS - 1) / COLUMNS); // arredonda para cima
 
-        // Tamanho e posição da janela (centralizada).
+        // Tamanho e posição da janela: presa no canto superior esquerdo, com 8 pixels de margem.
         int panelWidth = COLUMNS * SLOT + 14;
         int panelHeight = rows * SLOT + 34;
-        int left = (width - panelWidth) / 2;
-        int top = (height - panelHeight) / 2;
+        int left = PANEL_MARGIN;
+        int top = PANEL_MARGIN;
 
         // nextStratum: desenha a janela numa "camada" acima de tudo que já foi desenhado.
         graphics.nextStratum();

@@ -3,7 +3,9 @@
 	"package": "com.villagemod.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"CameraMixin"
+		"BlockEntityRenderDistanceMixin",
+		"CameraMixin",
+		"EntityRenderDistanceMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
