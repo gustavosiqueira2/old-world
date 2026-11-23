@@ -25,7 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class VillageMarkerBlock extends Block {
 
     // Nome de cada vila, guardado pela posição do marco (dimensão + coordenadas).
-    // ATENÇÃO: isto fica só na memória e some ao fechar o jogo. É de propósito por enquanto:
+    // ATENÇÃO: isto fica só na memória e é apagado ao sair do mundo. É de propósito por enquanto:
     // salvar de verdade no mundo é a H3.1 (SavedData).
     private static final Map<GlobalPos, String> VILLAGE_NAMES = new HashMap<>();
 
@@ -79,6 +79,13 @@ public class VillageMarkerBlock extends Block {
         if (name != null) {
             broadcast(level, Component.translatable("message.villagemod.village_abandoned", name));
         }
+    }
+
+    // Esquece todas as vilas. Chamado quando o mundo fecha (ver ModBlocks.initialize).
+    // Sem isso, a memória continuaria valendo ao abrir OUTRO mundo, porque um campo
+    // static dura enquanto o programa (o jogo) estiver aberto, não só enquanto o mundo estiver aberto.
+    public static void forgetAllVillages() {
+        VILLAGE_NAMES.clear();
     }
 
     // Manda uma mensagem no chat para todos os jogadores de uma dimensão.
