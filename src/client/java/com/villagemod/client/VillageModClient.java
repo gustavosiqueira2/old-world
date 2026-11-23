@@ -3,6 +3,7 @@ package com.villagemod.client;
 import com.villagemod.client.debug.VillageDebugRenderer;
 import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.client.view.IsometricViewScreen;
+import com.villagemod.client.view.VillagePanels;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.network.VillageInventoryPayload;
 import com.villagemod.network.VillageSitesPayload;
@@ -33,20 +34,13 @@ public class VillageModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(OpenVillageViewPayload.TYPE,
                 (payload, context) -> context.client().setScreenAndShow(new IsometricViewScreen(payload)));
 
-        // Resposta do servidor com o inventário: entrega para a visão isométrica, se ela ainda
-        // estiver aberta e for da mesma vila (o jogador pode ter fechado antes da resposta chegar).
-        ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE, (payload, context) -> {
-            // (No Minecraft 26, a tela aberta fica no Gui: client.gui.screen().)
-            if (context.client().gui.screen() instanceof IsometricViewScreen view && view.villageId() == payload.villageId()) {
-                view.showInventory(payload.items());
-            }
-        });
-
-        // Resposta com as obras da vila: entrega para o painel de construções da visão isométrica.
-        ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE, (payload, context) -> {
-            if (context.client().gui.screen() instanceof IsometricViewScreen view && view.villageId() == payload.villageId()) {
-                view.showSites(payload);
-            }
-        });
+        // Painéis da vila (inventário e construções): desenho no HUD quando fixados e atualização
+        // a cada segundo. As respostas do servidor vão direto para eles (eles conferem se a resposta
+        // é da vila certa, porque o jogador pode ter trocado de vila antes da resposta chegar).
+        VillagePanels.initialize();
+        ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE,
+                (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.items()));
+        ClientPlayNetworking.registerGlobalReceiver(VillageSitesPayload.TYPE,
+                (payload, context) -> VillagePanels.receiveSites(payload));
     }
 }
