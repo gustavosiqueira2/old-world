@@ -6,7 +6,14 @@ import com.villagemod.network.RequestVillageSitesPayload;
 import com.villagemod.network.VillageSitesPayload;
 import com.villagemod.world.ConstructionPlans;
 import com.villagemod.content.entity.SettlerEntity;
+import com.villagemod.core.village.Village;
+import com.villagemod.world.VillageChests;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,8 +60,10 @@ public final class ModNetworking {
                     // Situação da obra atual (a primeira da fila).
                     String status = village.sites().isEmpty() ? "" : village.sites().get(0).status();
                     Map<String, Integer> missing = village.sites().isEmpty() ? Map.of() : village.sites().get(0).missing();
+                    List<VillageSitesPayload.MaterialInfo> materials = village.sites().isEmpty() ? List.of()
+                            : materials(context.player().level(), village, village.sites().get(0), builder);
                     ServerPlayNetworking.send(context.player(),
-                            new VillageSitesPayload(village.id(), name, kind, variant, status, missing, sites));
+                            new VillageSitesPayload(village.id(), name, kind, variant, status, missing, materials, sites));
                 }));
 
         // O que o SERVIDOR faz quando um cliente pede o inventário de uma vila:
@@ -64,6 +73,28 @@ public final class ModNetworking {
                     VillageChestScanner.scan(context.server(), village);
                     ServerPlayNetworking.send(context.player(), new VillageInventoryPayload(village.id(), village.totalItems()));
                 }));
+    }
+
+    // TODOS os materiais que a obra ainda vai gastar, e quanto a vila tem de cada um
+    // (baús da vila + o que o construtor já está carregando).
+    // Só calcula se a obra estiver carregada: ler blocos de um pedaço do mundo descarregado
+    // obrigaria o jogo a carregá-lo, o que pesa no servidor. Nesse caso devolve a lista vazia.
+    private static List<VillageSitesPayload.MaterialInfo> materials(ServerLevel level, Village village,
+                                                                    ConstructionSite site, @Nullable Entity builder) {
+        BlockPos origin = new BlockPos(site.origin().x(), site.origin().y(), site.origin().z());
+        var plan = ConstructionPlans.get(level.getServer(), site.blueprintId());
+        if (plan.isEmpty() || !level.isLoaded(origin)) {
+            return List.of();
+        }
+        Map<Item, Integer> remaining = ConstructionPlans.upcomingNeeds(level, site, plan.get(), Integer.MAX_VALUE);
+        Map<Item, Integer> available = VillageChests.totals(level, village);
+        List<VillageSitesPayload.MaterialInfo> materials = new ArrayList<>();
+        remaining.forEach((item, amount) -> {
+            int have = available.getOrDefault(item, 0)
+                    + (builder instanceof SettlerEntity settler ? settler.carriedAmount(item) : 0);
+            materials.add(new VillageSitesPayload.MaterialInfo(BuiltInRegistries.ITEM.getKey(item).toString(), amount, have));
+        });
+        return materials;
     }
 
 }

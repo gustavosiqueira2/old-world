@@ -85,6 +85,9 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_waiting", "missing materials");
             translations.add("screen.villagemod.village_view.missing", "Missing: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
+            translations.add("screen.villagemod.village_view.materials_closed", "[+] Materials (%s)");
+            translations.add("screen.villagemod.village_view.materials_open", "[-] Materials (%s)");
+            translations.add("screen.villagemod.village_view.materials_more", "+%s more items");
             translations.add("screen.villagemod.village_view.no_builder", "No builder nearby - %s");
             // Estoque da vila (H3.3)
             translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
@@ -184,6 +187,9 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_waiting", "faltando material");
             translations.add("screen.villagemod.village_view.missing", "Faltam: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
+            translations.add("screen.villagemod.village_view.materials_closed", "[+] Materiais (%s)");
+            translations.add("screen.villagemod.village_view.materials_open", "[-] Materiais (%s)");
+            translations.add("screen.villagemod.village_view.materials_more", "+%s itens a mais");
             translations.add("screen.villagemod.village_view.no_builder", "Sem construtor por perto - %s");
             translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
             translations.add("message.villagemod.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");

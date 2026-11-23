@@ -73,6 +73,20 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a " + (HOUSE_X + 3) + " " + (y + 6) + " " + (HOUSE_Z - 9) + " 0 30");
             world.getConnection().waitForChunksRender();
 
+            // Logo no começo: painel com a lista completa de materiais (as lajes em vermelho).
+            OpenVillageViewPayload startView = new OpenVillageViewPayload(villageId, "Teste", 0, y, 0, 32);
+            context.setScreen(() -> new IsometricViewScreen(startView));
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                IsometricViewScreen screen = (IsometricViewScreen) client.gui.screen();
+                screen.toggleSites();
+                screen.toggleMaterials();
+            });
+            context.waitTicks(40);
+            context.takeScreenshot("panel_materials_start");
+            context.setScreen(() -> null);
+            context.waitTicks(5);
+
             // Acelera e espera o construtor ficar SEM material (chegou no telhado).
             world.getServer().runCommand("tick sprint 4000");
             world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
@@ -94,6 +108,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
                 IsometricViewScreen screen = (IsometricViewScreen) client.gui.screen();
                 screen.toggleInventory();
                 screen.toggleSites();
+                screen.toggleMaterials(); // abre a lista completa de materiais
             });
             context.waitTicks(40);
             context.takeScreenshot("panel_missing_materials");

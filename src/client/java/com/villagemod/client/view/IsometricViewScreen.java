@@ -15,6 +15,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -84,6 +85,12 @@ public class IsometricViewScreen extends Screen {
     private static final int SITES_PANEL_WIDTH = 190;
     private static final int SITE_ROW_HEIGHT = 26;
     private static final int MISSING_LINE_HEIGHT = 10; // linha extra "Faltam: ..." quando falta material
+    private static final int MATERIALS_HEADER_HEIGHT = 12; // linha clicável "Materiais"
+    private static final int MATERIAL_ROW_HEIGHT = 17;     // uma linha por material (ícone 16x16)
+    private static final int MAX_MATERIAL_ROWS = 10;
+    private boolean materialsExpanded;
+    // Onde a linha "Materiais" foi desenhada: {x, y, largura, altura}. null se não está na tela.
+    private int @Nullable [] materialsToggleArea;
     private static final int MAX_SITE_ROWS = 6;
     private static final int SITES_REFRESH_TICKS = 20; // pede dados novos a cada 1 segundo
     private boolean sitesOpen;
@@ -341,8 +348,14 @@ public class IsometricViewScreen extends Screen {
         List<VillageSitesPayload.SiteInfo> list = sites == null ? List.of() : sites.sites();
         int rows = Math.max(1, Math.min(list.size(), MAX_SITE_ROWS));
         boolean missing = sites != null && !list.isEmpty() && !sites.missing().isEmpty();
-        // A obra em andamento ganha uma linha a mais quando falta material.
-        int extra = missing ? MISSING_LINE_HEIGHT : 0;
+        List<VillageSitesPayload.MaterialInfo> materials = sites == null ? List.of() : sites.materials();
+        int materialRows = materialsExpanded ? Math.min(materials.size(), MAX_MATERIAL_ROWS) : 0;
+        // A obra em andamento ganha linhas a mais: "Faltam..." (se faltar material), a linha
+        // "Materiais" (se a lista existir) e, com ela aberta, uma linha por material.
+        int extra = (missing ? MISSING_LINE_HEIGHT : 0)
+                + (materials.isEmpty() ? 0 : MATERIALS_HEADER_HEIGHT)
+                + materialRows * MATERIAL_ROW_HEIGHT
+                + (materialsExpanded && materials.size() > MAX_MATERIAL_ROWS ? MISSING_LINE_HEIGHT : 0);
         int panelHeight = rows * SITE_ROW_HEIGHT + extra + 22;
         int left = width - SITES_PANEL_WIDTH - PANEL_MARGIN;  // presa na direita
         int top = PANEL_MARGIN;                               // presa em cima
@@ -398,8 +411,30 @@ public class IsometricViewScreen extends Screen {
                 graphics.text(font, builder, barLeft, barTop + 7, 0xFFAAAAAA);
 
                 // Faltando material: "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
+                int lineY = barTop + 17;
                 if (missing) {
-                    graphics.text(font, missingText(sites.missing()), barLeft, barTop + 17, 0xFFFF6060);
+                    graphics.text(font, missingText(sites.missing()), barLeft, lineY, 0xFFFF6060);
+                    lineY += MISSING_LINE_HEIGHT;
+                }
+                // "▶ Materiais (6)": clicável, abre/fecha a lista completa de materiais da obra.
+                materialsToggleArea = null;
+                if (!materials.isEmpty()) {
+                    lineY += 2;
+                    Component header = Component.translatable(materialsExpanded
+                            ? "screen.villagemod.village_view.materials_open"
+                            : "screen.villagemod.village_view.materials_closed", materials.size());
+                    graphics.text(font, header, barLeft, lineY, 0xFFFFE080);
+                    // Guarda onde a linha foi desenhada, para o mouseClicked saber se o clique foi nela.
+                    materialsToggleArea = new int[]{barLeft, lineY - 2, SITES_PANEL_WIDTH - 26 - 6, 12};
+                    lineY += MATERIALS_HEADER_HEIGHT - 2;
+                    for (int m = 0; m < materialRows; m++) {
+                        extractMaterialRow(graphics, materials.get(m), barLeft, lineY);
+                        lineY += MATERIAL_ROW_HEIGHT;
+                    }
+                    if (materialsExpanded && materials.size() > MAX_MATERIAL_ROWS) {
+                        graphics.text(font, Component.translatable("screen.villagemod.village_view.materials_more",
+                                materials.size() - MAX_MATERIAL_ROWS), barLeft, lineY + 1, 0xFFAAAAAA);
+                    }
                 }
                 y += SITE_ROW_HEIGHT + extra;
             } else {
@@ -414,6 +449,43 @@ public class IsometricViewScreen extends Screen {
             graphics.text(font, Component.translatable("screen.villagemod.village_view.sites_more", list.size() - rows),
                     left + 7, y, 0xFFAAAAAA);
         }
+    }
+
+    // Uma linha da lista de materiais: ícone, nome e "tem/precisa" (verde se dá, vermelho se falta).
+    private void extractMaterialRow(GuiGraphicsExtractor graphics, VillageSitesPayload.MaterialInfo material, int x, int y) {
+        Identifier id = Identifier.tryParse(material.item());
+        ItemStack stack = id != null && BuiltInRegistries.ITEM.containsKey(id)
+                ? new ItemStack(BuiltInRegistries.ITEM.getValue(id)) : ItemStack.EMPTY;
+        if (!stack.isEmpty()) {
+            graphics.item(stack, x, y);
+        }
+        int color = material.enough() ? 0xFF7FD46A : 0xFFFF6060;
+        // Quantidade à direita: "30/49" = a vila tem 30 de 49 que a obra ainda precisa.
+        String amount = material.available() + "/" + material.remaining();
+        int rightEdge = x + SITES_PANEL_WIDTH - 26 - 8;
+        graphics.text(font, amount, rightEdge - font.width(amount), y + 4, color);
+        // Nome do item, cortado se for comprido demais para caber antes da quantidade.
+        Component name = stack.isEmpty() ? Component.literal(material.item()) : stack.getHoverName();
+        int nameWidth = rightEdge - font.width(amount) - 4 - (x + 18);
+        graphics.text(font, font.substrByWidth(name, nameWidth).getString(), x + 18, y + 4, 0xFFDDDDDD);
+    }
+
+    // Abre/fecha a lista de materiais (o que o clique na linha "Materiais" faz). Público para os testes.
+    public void toggleMaterials() {
+        materialsExpanded = !materialsExpanded;
+    }
+
+    // Clique do mouse: na linha "Materiais" do painel, abre/fecha a lista.
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int[] area = materialsToggleArea;
+        if (sitesOpen && area != null
+                && event.x() >= area[0] && event.x() < area[0] + area[2]
+                && event.y() >= area[1] && event.y() < area[1] + area[3]) {
+            materialsExpanded = !materialsExpanded;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     // Chave de tradução do que o construtor está fazendo.
