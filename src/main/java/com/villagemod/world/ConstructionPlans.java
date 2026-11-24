@@ -52,9 +52,15 @@ public final class ConstructionPlans {
 
     // O plano de uma planta: o tamanho, a ordem de limpeza e a ordem de construção.
     // "target" = o bloco que a planta quer em cada posição (para não "limpar" o que já está certo).
-    // "beds" = quantas camas o prédio tem (conta as cabeceiras): a vila usa para saber se falta casa.
+    // "bedHeads" = as cabeceiras das camas (posição relativa ao canto): a vila usa para saber se falta
+    // casa (beds()) e para dar cada cama a um morador quando o prédio fica pronto (VillageBeds).
     public record Plan(Vec3i size, List<BlockPos> clearOrder, List<Step> buildOrder, Map<BlockPos, BlockState> target,
-                       int beds) {
+                       List<BlockPos> bedHeads) {
+        // Quantas camas o prédio tem.
+        public int beds() {
+            return bedHeads.size();
+        }
+
         public int totalSteps() {
             return clearOrder.size() + buildOrder.size();
         }
@@ -134,11 +140,14 @@ public final class ConstructionPlans {
                         .thenComparingInt(s -> s.relative().getX()))
                 .toList();
 
-        int beds = (int) target.values().stream()
-                .filter(state -> state.hasProperty(BlockStateProperties.BED_PART)
-                        && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD)
-                .count();
-        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), beds);
+        List<BlockPos> bedHeads = target.entrySet().stream()
+                .filter(entry -> entry.getValue().hasProperty(BlockStateProperties.BED_PART)
+                        && entry.getValue().getValue(BlockStateProperties.BED_PART) == BedPart.HEAD)
+                .map(Map.Entry::getKey)
+                .sorted(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingInt(p -> p.getZ())
+                        .thenComparingInt(p -> p.getX()))
+                .toList();
+        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads);
     }
 
     // Descobre o próximo passo que AINDA PRECISA ser feito, pulando os que já estão prontos

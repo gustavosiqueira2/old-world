@@ -12,6 +12,7 @@ import com.villagemod.core.work.WorkplaceState;
 import com.villagemod.network.OpenVillageViewPayload;
 import com.villagemod.registry.ModBlocks;
 import com.villagemod.registry.ModEntities;
+import com.villagemod.world.VillageBeds;
 import com.villagemod.world.VillageNeeds;
 import com.villagemod.world.VillageSavedData;
 import com.villagemod.world.Workplaces;
@@ -38,14 +39,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// TESTE AUTOMÁTICO (H5.2 + H5.4): a primeira cadeia de comida.
+// TESTE AUTOMÁTICO (H5.2 + H5.4 + camas): a primeira cadeia de comida.
 // Vila com 2 adultos, 1 criança, 1 baú vazio, a padaria e o campo de trigo já prontos (/village build).
 // Confere:
 //  1) um adulto vira padeiro (no Forno de Pão, com pão na mão) e o outro fazendeiro (no campo, com enxada);
 //  2) o fazendeiro colhe o trigo maduro e replanta, SEM soltar itens (é só visual);
 //  3) sem trigo no baú, a padaria pausa com "faltando insumos" (3 trigos);
 //  4) 5 dias de trabalho (adiantados pelo código): o campo faz trigo, a padaria gasta 3 trigos por pão,
-//     e ninguém passa fome.
+//     e ninguém passa fome;
+//  5) a casa nível 1 pronta dá uma cama para cada morador, sozinha.
 public class WorkplaceClientGameTest implements FabricClientGameTest {
 
     private static final int BAKERY_X = 6;
@@ -184,6 +186,21 @@ public class WorkplaceClientGameTest implements FabricClientGameTest {
                     check(meal.hungry().isEmpty(), "nobody should go hungry on day " + day);
                 }
                 check(count(server, chestPos, Items.BREAD) >= 3, "bread should pile up (+1 a day)");
+            });
+
+            // 5) Casa nível 1 pronta (3 camas): cada cama ganha um dono sozinha (VillageBeds, a cada 5 s).
+            world.getServer().runCommand("village build villagemod:test_house_1 -20 " + (y + 1) + " -20");
+            world.getServer().waitFor(server -> village(server, villageId).residents().stream()
+                    .allMatch(id -> server.overworld().getEntity(id) instanceof SettlerEntity s && s.getBedPos() != null), 300);
+            world.getServer().runOnServer(server -> {
+                Village village = village(server, villageId);
+                List<BlockPos> houseBeds = VillageBeds.bedsOf(server.overworld(), village);
+                List<BlockPos> owners = village.residents().stream()
+                        .map(id -> ((SettlerEntity) server.overworld().getEntity(id)).getBedPos()).toList();
+                System.out.println("[villagemod-test] beds " + houseBeds + " -> residents' beds " + owners);
+                check(houseBeds.size() == 3, "test_house_1 should have 3 beds, got " + houseBeds.size());
+                check(houseBeds.containsAll(owners) && owners.stream().distinct().count() == 3,
+                        "each resident should own a different bed of the house");
             });
         }
     }

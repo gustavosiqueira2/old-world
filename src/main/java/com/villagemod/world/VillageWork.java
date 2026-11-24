@@ -42,6 +42,7 @@ public final class VillageWork {
     }
 
     private static final int INTERVAL = 20; // 1 segundo
+    private static final int BED_INTERVAL = 100; // as camas são distribuídas a cada 5 segundos
 
     public static void initialize() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -54,6 +55,10 @@ public final class VillageWork {
                     ServerLevel level = levelOf(server, village);
                     if (level != null) {
                         Workplaces.tick(level, village, INTERVAL);
+                        // Camas sem dono procuram um morador sem cama (casa nova, morador novo...).
+                        if (server.getTickCount() % BED_INTERVAL == 0) {
+                            VillageBeds.assign(level, village);
+                        }
                     }
                 }
             }

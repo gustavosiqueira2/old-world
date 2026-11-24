@@ -128,6 +128,19 @@ public class SettlerEntity extends PathfinderMob {
         this.workTarget = workTarget;
     }
 
+    // Moradores NÃO pisoteiam a terra arada. No vanilla, cair (ou pular) em cima da terra arada
+    // pode virar terra, e a plantação de cima "pula" com itens; o fazendeiro andando pelo campo
+    // estragava o campo e soltava trigo e sementes no chão. Pousar na terra arada só zera a queda.
+    @Override
+    protected void checkFallDamage(double ya, boolean onGround, net.minecraft.world.level.block.state.BlockState onState,
+                                   BlockPos pos) {
+        if (onGround && onState.is(net.minecraft.world.level.block.Blocks.FARMLAND)) {
+            resetFallDistance();
+            return;
+        }
+        super.checkFallDamage(ya, onGround, onState, pos);
+    }
+
     // ---- Itens carregados ----
 
     public int carriedCount() {
