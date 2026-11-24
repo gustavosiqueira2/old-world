@@ -1,5 +1,7 @@
 package com.villagemod.core.construction;
 
+import java.util.Map;
+
 // O LOCAL DE TRABALHO de uma planta (H5.2). Java puro.
 // Vem do campo "workplace" do JSON da planta. Prédio pronto com workplace vira uma tarefa WORK
 // no quadro de tarefas, com "workers" vagas.
@@ -11,8 +13,14 @@ package com.villagemod.core.construction;
 //  tool        -> o item que o trabalhador segura na mão, ex.: "minecraft:bread" ("" = nada)
 //  output      -> o que o local produz, ex.: "minecraft:bread" ("" = nada)
 //  perDay      -> quantos itens produz num dia de trabalho, com 1 trabalhador no posto o dia todo
+//  inputs      -> o que cada item produzido GASTA dos baús da vila (H5.4), ex.: {"minecraft:wheat": 3}
+//                 para 1 pão. Vazio = produz do nada (ex.: o campo de trigo).
 public record Workplace(int workers, String workstation, String profession, String tool,
-                        String output, int perDay) {
+                        String output, int perDay, Map<String, Integer> inputs) {
+
+    public Workplace {
+        inputs = Map.copyOf(inputs);
+    }
 
     // Quantos ticks de trabalho NO POSTO o dia rende. O dia de trabalho vai do amanhecer (0) até a
     // reunião (11000); descontamos um pouco para o caminho de casa até o posto. Com 9000 e 4 pães

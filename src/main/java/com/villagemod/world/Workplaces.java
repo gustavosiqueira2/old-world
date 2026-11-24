@@ -15,10 +15,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -97,7 +101,11 @@ public final class Workplaces {
     public static void tick(ServerLevel level, Village village, int ticks) {
         VillageSavedData villages = VillageSavedData.get(level.getServer());
         boolean producedSomething = false;
-        for (Building building : village.buildings()) {
+        // Primeiro os locais que produzem do nada (campo), depois os que gastam insumos (padaria):
+        // assim o trigo que acabou de sair já serve para o pão no mesmo segundo.
+        List<Building> ordered = new ArrayList<>(village.buildings());
+        ordered.sort(Comparator.comparing(b -> of(b).map(w -> !w.inputs().isEmpty()).orElse(false)));
+        for (Building building : ordered) {
             Optional<Workplace> found = of(building);
             if (found.isEmpty()) {
                 continue;
@@ -114,6 +122,7 @@ public final class Workplaces {
                 }
             }
             state.setStatus(atPost > 0 ? "working" : workers.isEmpty() ? "" : "walking");
+            state.setMissing(Map.of());
 
             if (atPost == 0 || !workplace.produces()) {
                 continue;
@@ -125,21 +134,77 @@ public final class Workplaces {
             // O relógio anda 1 tick por trabalhador no posto: 2 trabalhadores = 2 vezes mais rápido.
             int perItem = workplace.ticksPerItem();
             int progress = state.progress() + ticks * atPost;
-            int ready = progress / perItem;
-            if (ready > 0) {
-                int stored = VillageChests.putInVillage(level, village, output.get(), ready);
-                progress -= stored * perItem;
-                producedSomething |= stored > 0;
-                if (stored < ready) {
+            // Cada vez que o relógio completa, sai 1 item: gasta os insumos (H5.4) e guarda o item.
+            while (progress >= perItem) {
+                Map<String, Integer> missing = missingInputs(level, village, workplace.inputs());
+                if (!missing.isEmpty()) {
+                    // Falta insumo (ex.: trigo): o local PAUSA com o item "quase pronto", esperando.
+                    state.setStatus("no_input");
+                    state.setMissing(missing);
+                    progress = perItem;
+                    break;
+                }
+                if (VillageChests.putInVillage(level, village, output.get(), 1) == 0) {
                     // Baús cheios: o local PAUSA com o item pronto, esperando espaço.
                     state.setStatus("full");
-                    progress = Math.min(progress, perItem);
+                    progress = perItem;
+                    break;
                 }
+                takeInputs(level, village, workplace.inputs());
+                progress -= perItem;
+                producedSomething = true;
             }
             villages.setWorkProgress(village, building, progress);
         }
         if (producedSomething) {
             VillageChestScanner.scan(level.getServer(), village); // atualiza a cópia dos baús (painéis)
         }
+    }
+
+    // Quais insumos de 1 item ainda faltam nos baús da vila ({itemId: quanto falta}). Vazio = tem tudo.
+    private static Map<String, Integer> missingInputs(ServerLevel level, Village village, Map<String, Integer> inputs) {
+        Map<String, Integer> missing = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> input : inputs.entrySet()) {
+            Optional<Item> item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(input.getKey()));
+            int have = item.map(i -> VillageChests.count(level, village, stack -> stack.is(i))).orElse(0);
+            if (have < input.getValue()) {
+                missing.put(input.getKey(), input.getValue() - have);
+            }
+        }
+        return missing;
+    }
+
+    // Tira dos baús os insumos de 1 item (chamado só depois de conferir que tem tudo).
+    private static void takeInputs(ServerLevel level, Village village, Map<String, Integer> inputs) {
+        inputs.forEach((id, amount) -> BuiltInRegistries.ITEM.getOptional(Identifier.parse(id))
+                .ifPresent(item -> VillageChests.takeMatching(level, village, stack -> stack.is(item), amount)));
+    }
+
+    // H5.4: as PLANTAÇÕES da planta (blocos de trigo, cenoura...), já na posição do mundo.
+    // Um local com plantações é um CAMPO: o trabalhador anda entre elas colhendo e replantando
+    // (só visual: a produção continua sendo a do relógio, no tick acima).
+    public static List<BlockPos> cropsOf(MinecraftServer server, Building building) {
+        BlockPos origin = new BlockPos(building.origin().x(), building.origin().y(), building.origin().z());
+        List<BlockPos> crops = new ArrayList<>();
+        ConstructionPlans.get(server, building.blueprintId()).ifPresent(plan -> {
+            for (Map.Entry<BlockPos, BlockState> entry : plan.target().entrySet()) {
+                if (entry.getValue().getBlock() instanceof CropBlock) {
+                    crops.add(origin.offset(entry.getKey()));
+                }
+            }
+        });
+        crops.sort(Comparator.comparingInt((BlockPos p) -> p.getZ()).thenComparingInt(p -> p.getX())); // ordem fixa
+        return crops;
+    }
+
+    // A plantação que a planta tem nesta posição do mundo, recém-plantada (idade 0), ou null.
+    @Nullable
+    public static BlockState plantAt(MinecraftServer server, Building building, BlockPos pos) {
+        BlockPos relative = pos.subtract(new BlockPos(building.origin().x(), building.origin().y(), building.origin().z()));
+        return ConstructionPlans.get(server, building.blueprintId())
+                .map(plan -> plan.target().get(relative))
+                .filter(state -> state.getBlock() instanceof CropBlock)
+                .map(state -> ((CropBlock) state.getBlock()).getStateForAge(0))
+                .orElse(null);
     }
 }

@@ -37,7 +37,8 @@ import java.util.Optional;
 //     "upgrade": { "blueprint": "villagemod:small_house_2", "offset": [0, 0, 0] },    <- opcional
 //     "workplace": { "workers": 1, "workstation": "villagemod:bread_oven", "profession": "baker",
 //                    "tool": "minecraft:bread",
-//                    "production": { "item": "minecraft:bread", "per_day": 4 } } }   <- opcional (H5.2)
+//                    "production": { "item": "minecraft:bread", "per_day": 4,
+//                                    "inputs": { "minecraft:wheat": 3 } } } }       <- opcional (H5.2/H5.4)
 public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -48,7 +49,7 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
     }
 
     // "production": { "item": "minecraft:bread", "per_day": 4 }
-    public record ProductionJson(Identifier item, int perDay) {
+    public record ProductionJson(Identifier item, int perDay, Map<Identifier, Integer> inputs) {
     }
 
     // "workplace": { "workers": 1, "workstation": "...", "profession": "baker", "tool": "...", "production": {...} }
@@ -58,7 +59,10 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
 
     private static final Codec<ProductionJson> PRODUCTION_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.fieldOf("item").forGetter(ProductionJson::item),
-            Codec.INT.fieldOf("per_day").forGetter(ProductionJson::perDay)
+            Codec.INT.fieldOf("per_day").forGetter(ProductionJson::perDay),
+            // H5.4: o que cada item gasta, ex.: "inputs": {"minecraft:wheat": 3}
+            Codec.unboundedMap(Identifier.CODEC, Codec.INT).optionalFieldOf("inputs", Map.of())
+                    .forGetter(ProductionJson::inputs)
     ).apply(instance, ProductionJson::new));
 
     private static final Codec<WorkplaceJson> WORKPLACE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -72,6 +76,17 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
     // "upgrade": { "blueprint": "villagemod:test_house_2", "offset": [-5, 0, 0] }
     // Vec3i.CODEC lê a lista de 3 números [x, y, z]. Sem "offset", o canto é o mesmo (0, 0, 0).
     public record UpgradeJson(Identifier blueprint, Vec3i offset) {
+    }
+
+    // Os insumos com ids em texto (o core não conhece Identifier); quantidades menores que 1 são ignoradas.
+    private static Map<String, Integer> inputsOf(ProductionJson production) {
+        Map<String, Integer> inputs = new java.util.LinkedHashMap<>();
+        production.inputs().forEach((item, amount) -> {
+            if (amount > 0) {
+                inputs.put(item.toString(), amount);
+            }
+        });
+        return inputs;
     }
 
     private static final Codec<UpgradeJson> UPGRADE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -125,7 +140,8 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
                     w.profession(),
                     w.tool().map(Identifier::toString).orElse(""),
                     w.production().map(p -> p.item().toString()).orElse(""),
-                    w.production().map(ProductionJson::perDay).orElse(0))).orElse(null);
+                    w.production().map(ProductionJson::perDay).orElse(0),
+                    w.production().map(BlueprintLoader::inputsOf).orElse(Map.of()))).orElse(null);
             blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), json.yOffset(),
                     category, cost, upgrade, workplace));
         });

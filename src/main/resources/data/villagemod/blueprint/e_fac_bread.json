@@ -14,7 +14,10 @@
     "tool": "minecraft:bread",
     "production": {
       "item": "minecraft:bread",
-      "per_day": 4
+      "per_day": 4,
+      "inputs": {
+        "minecraft:wheat": 3
+      }
     }
   }
 }

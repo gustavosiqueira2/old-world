@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -18,12 +20,21 @@ public final class BuildMaterials {
     }
 
     // Devolve o item necessário, ou vazio se o bloco sai "de graça":
-    //  - ar e blocos sem item;
+    //  - ar e blocos sem item (ex.: água);
+//  - plantações (trigo...), que já vêm plantadas;
     //  - a metade "secundária" de blocos de duas partes (veja isPrimaryHalf): o item é gasto
     //    uma vez só, na metade principal.
     public static Optional<Item> requiredItem(BlockState state) {
         if (state.isAir() || !isPrimaryHalf(state)) {
             return Optional.empty();
+        }
+        // H5.4 (decisão do usuário): a plantação já vem plantada de graça (não pede sementes),
+        // e a terra arada gasta TERRA comum (terra arada não tem item no survival).
+        if (state.getBlock() instanceof CropBlock) {
+            return Optional.empty();
+        }
+        if (state.is(Blocks.FARMLAND)) {
+            return Optional.of(Items.DIRT);
         }
         // asItem: o item que coloca este bloco (tocha de parede -> tocha, por exemplo).
         Item item = state.getBlock().asItem();

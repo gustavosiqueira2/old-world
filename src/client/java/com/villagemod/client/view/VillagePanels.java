@@ -616,7 +616,7 @@ public final class VillagePanels {
     // Altura da caixa de uma tarefa (depende de faltar material e da lista de materiais estar aberta).
     private static int taskHeight(VillageTasksPayload.TaskInfo task) {
         int height = TASK_BASE_HEIGHT;
-        if (!task.missing().isEmpty() && task.blocked()) {
+        if (showsMissing(task)) {
             height += MISSING_LINE_HEIGHT;
         }
         if (!task.materials().isEmpty()) {
@@ -690,8 +690,8 @@ public final class VillagePanels {
                 task.blocked() ? 0xFFFF8080 : 0xFFAAAAAA);
 
         int lineY = barTop + 18;
-        // Travada por falta de material: "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
-        if (task.blocked() && !task.missing().isEmpty()) {
+        // Travada por falta de material (ou local de trabalho sem insumo): "Faltam: 20x Tábuas de Carvalho (+1)" em vermelho.
+        if (showsMissing(task)) {
             graphics.text(font, font.substrByWidth(missingText(task.missing()), textWidth).getString(), textLeft, lineY, 0xFFFF6060);
             lineY += MISSING_LINE_HEIGHT;
         }
@@ -874,6 +874,12 @@ public final class VillagePanels {
         graphics.text(font, font.substrByWidth(name, nameWidth).getString(), x + 18, y + 4, 0xFFDDDDDD);
     }
 
+    // Mostra a linha vermelha "Faltam: ..."? Obra travada por material, ou local de trabalho
+    // pausado sem insumo (H5.4, ex.: padaria sem trigo).
+    private static boolean showsMissing(VillageTasksPayload.TaskInfo task) {
+        return !task.missing().isEmpty() && (task.blocked() || "no_input".equals(task.status()));
+    }
+
     // Chave de tradução do que o trabalhador está fazendo.
     private static String phaseKey(String status, VillageTasksPayload.BuildInfo build) {
         return switch (status) {
@@ -885,6 +891,7 @@ public final class VillagePanels {
             case "working" -> "screen.villagemod.village_view.phase_working";
             case "walking" -> "screen.villagemod.village_view.phase_walking";
             case "full" -> "screen.villagemod.village_view.phase_full";
+            case "no_input" -> "screen.villagemod.village_view.phase_no_input";
             // Status ainda desconhecido (ninguém trabalhou nela desde que o mundo abriu): deduz pela fase.
             default -> build.clearing()
                     ? "screen.villagemod.village_view.phase_clearing"

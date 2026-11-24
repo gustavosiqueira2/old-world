@@ -114,6 +114,20 @@ public class SettlerEntity extends PathfinderMob {
         this.atWorkstation = atWorkstation;
     }
 
+    // H5.4: a plantação que este fazendeiro escolheu cuidar agora (null = nenhuma). Os outros
+    // fazendeiros do mesmo campo leem isto para não escolherem a mesma. Não é salvo.
+    @Nullable
+    private BlockPos workTarget;
+
+    @Nullable
+    public BlockPos getWorkTarget() {
+        return workTarget;
+    }
+
+    public void setWorkTarget(@Nullable BlockPos workTarget) {
+        this.workTarget = workTarget;
+    }
+
     // ---- Itens carregados ----
 
     public int carriedCount() {

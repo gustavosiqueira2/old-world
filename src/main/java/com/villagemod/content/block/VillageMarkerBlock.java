@@ -117,13 +117,13 @@ public class VillageMarkerBlock extends Block {
     }
 
     // Plantas que SEMPRE entram no kit inicial, além da primeira casa (pedido do usuário).
-    private static final List<String> STARTER_BLUEPRINTS = List.of("villagemod:e_fac_bread"); // padaria
+    private static final List<String> STARTER_BLUEPRINTS = List.of("villagemod:e_fac_bread", "villagemod:e_fac_wheat"); // padaria e campo de trigo
 
     // Enche o baú com TODOS os itens das primeiras obras da vila:
     //  - a primeira casa: pergunta ao mesmo BuildingPlanner que o VillagePlanner usa (com os moradores
     //    que acabaram de chegar e nenhum prédio), então o kit combina com a casa que será construída,
     //    mesmo se as plantas mudarem;
-    //  - as plantas da lista STARTER_BLUEPRINTS (a padaria).
+    //  - as plantas da lista STARTER_BLUEPRINTS (a padaria e o campo de trigo).
     // Se não couber tudo no baú, o resto cai no chão em cima dele.
     private static void fillStarterChest(ServerLevel level, Village village, BlockPos chestPos) {
         if (!(level.getBlockEntity(chestPos) instanceof Container chest)) {

@@ -1,0 +1,19 @@
+{
+  "structure": "villagemod:e_fac_wheat",
+  "y_offset": -1,
+  "category": "work",
+  "level": 1,
+  "cost": {
+    "stone": 160
+  },
+  "workplace": {
+    "workers": 2,
+    "workstation": "minecraft:composter",
+    "profession": "farmer",
+    "tool": "minecraft:wooden_hoe",
+    "production": {
+      "item": "minecraft:wheat",
+      "per_day": 12
+    }
+  }
+}

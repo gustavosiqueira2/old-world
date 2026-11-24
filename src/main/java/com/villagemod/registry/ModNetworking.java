@@ -215,7 +215,8 @@ public final class ModNetworking {
             List<UUID> workers = village.workersOf(building.workKey());
             Entity worker = workers.isEmpty() ? null : level.getEntity(workers.getFirst());
             tasks.add(new VillageTasksPayload.TaskInfo(building.workKey(), TaskType.WORK.id(), state.priority(),
-                    false, workerInfo(worker), state.status(), Map.of(), List.of(),
+                    // Faltando insumo (ex.: trigo): manda o que falta, para o painel mostrar "Faltam: ...".
+                    false, workerInfo(worker), state.status(), state.missing(), List.of(),
                     new VillageTasksPayload.BuildInfo(building.blueprintId(), state.progress(), 0,
                             workplace.produces() ? workplace.ticksPerItem() : 0)));
         }

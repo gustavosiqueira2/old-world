@@ -4,20 +4,20 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 // Sorteia nomes de moradores. Java puro, como o VillageNames.
-// Mistura nomes de origem tupi e nomes comuns do Brasil colonial.
+// Por enquanto (pedido do usuário), nomes do Egito antigo.
 // No épico 8 cada cultura vai ter as próprias listas, lidas de JSON.
 public final class SettlerNames {
     private SettlerNames() {
     }
 
     private static final List<String> MALE = List.of(
-            "Raoni", "Iberê", "Ubiratã", "Jurandir", "Moacir", "Caíque", "Tibiriçá",
-            "Bento", "Joaquim", "Severino", "Sebastião", "Inácio", "Tomé", "Damião"
+            "Ahmose", "Amenemhat", "Djehuty", "Hori", "Imhotep", "Kha", "Khaemwaset",
+            "Menna", "Nakht", "Paneb", "Ramose", "Senenmut", "Sennedjem", "Userhat"
     );
 
     private static final List<String> FEMALE = List.of(
-            "Iara", "Jaci", "Moema", "Potira", "Maiara", "Inaiá", "Jandira",
-            "Luzia", "Benedita", "Rosa", "Joana", "Francisca", "Ana", "Teresa"
+            "Ahhotep", "Baketamun", "Henuttawy", "Iset", "Merit", "Meritamun", "Mutnofret",
+            "Nebet", "Nefertari", "Neferu", "Satiah", "Takhat", "Tiye", "Tuya"
     );
 
     public static String randomName(SettlerKind kind, RandomGenerator random) {

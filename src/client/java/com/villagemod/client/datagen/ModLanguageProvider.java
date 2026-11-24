@@ -118,8 +118,10 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_working", "working");
             translations.add("screen.villagemod.village_view.phase_walking", "going to the workstation");
             translations.add("screen.villagemod.village_view.phase_full", "chests full");
+            translations.add("screen.villagemod.village_view.phase_no_input", "missing ingredients");
             translations.add("task.villagemod.work", "%s (%s)");
             translations.add("profession.villagemod.baker", "Baker");
+            translations.add("profession.villagemod.farmer", "Farmer");
             translations.add("screen.villagemod.village_view.missing", "Missing: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materials (%s)");
@@ -151,6 +153,7 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.test_house_1", "Test House (level 1)");
             translations.add("blueprint.villagemod.test_house_2", "Test House (level 2)");
             translations.add("blueprint.villagemod.e_fac_bread", "Bakery");
+            translations.add("blueprint.villagemod.e_fac_wheat", "Wheat Field");
             translations.add("command.villagemod.blueprints.empty", "No blueprints loaded.");
             translations.add("command.villagemod.blueprints.header", "Blueprints (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s");
@@ -280,8 +283,10 @@ public final class ModLanguageProvider {
             translations.add("screen.villagemod.village_view.phase_working", "trabalhando");
             translations.add("screen.villagemod.village_view.phase_walking", "indo para o posto");
             translations.add("screen.villagemod.village_view.phase_full", "baús cheios");
+            translations.add("screen.villagemod.village_view.phase_no_input", "faltando insumos");
             translations.add("task.villagemod.work", "%s (%s)");
             translations.add("profession.villagemod.baker", "Padeiro");
+            translations.add("profession.villagemod.farmer", "Fazendeiro");
             translations.add("screen.villagemod.village_view.missing", "Faltam: %sx %s");
             translations.add("screen.villagemod.village_view.missing_more", "%s (+%s)");
             translations.add("screen.villagemod.village_view.materials_closed", "[+] Materiais (%s)");
@@ -310,6 +315,7 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.test_house_1", "Casa de Teste (nível 1)");
             translations.add("blueprint.villagemod.test_house_2", "Casa de Teste (nível 2)");
             translations.add("blueprint.villagemod.e_fac_bread", "Padaria");
+            translations.add("blueprint.villagemod.e_fac_wheat", "Campo de Trigo");
             translations.add("command.villagemod.blueprints.empty", "Nenhuma planta carregada.");
             translations.add("command.villagemod.blueprints.header", "Plantas (%s):");
             translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s");
