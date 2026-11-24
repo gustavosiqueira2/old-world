@@ -23,18 +23,21 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// TESTE AUTOMÁTICO: ao colocar o Marco da Vila, o baú já vem com o material da primeira casa, da padaria e do
-// campo de trigo, nascem 2 adultos e 1 criança, as TRÊS obras começam juntas (a conta do material deixa)
-// e a casa e a padaria ficam prontas.
+// TESTE AUTOMÁTICO (fundação): ao colocar o Marco da Vila, o baú já vem com o material da primeira casa, da
+// padaria e do campo de trigo, nascem 2 adultos e 1 criança, as TRÊS obras começam juntas (a conta do
+// material deixa) e o planejador escolhe na ordem certa. Não espera construir: isso é o BuilderClientGameTest.
 // O /setblock não chama o setPlacedBy, então o teste coloca o bloco e chama o setPlacedBy na mão,
 // com o jogador como "quem colocou" (igual ao jogo faz).
 public class StarterChestClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!GameTests.shouldRun(getClass())) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
-            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
+            world.getServer().runCommand(GameTests.SPEED); // regra do projeto: testes sempre acelerados (500 ticks/s)
             world.getServer().runCommand("time set 1000"); // de dia: os moradores trabalham
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
@@ -47,9 +50,10 @@ public class StarterChestClientGameTest implements FabricClientGameTest {
 
                 Village village = VillageSavedData.get(server).all().iterator().next();
                 Map<Item, Integer> inChest = VillageChests.totals(level, village);
-                // Kit = primeira casa + padaria + campo de trigo.
+                // Kit = primeira casa + padaria + campo de trigo + praça.
                 Map<Item, Integer> expected = new HashMap<>();
-                for (String id : List.of("villagemod:test_house_1", "villagemod:e_fac_bread", "villagemod:e_fac_wheat")) {
+                for (String id : List.of("villagemod:test_house_1", "villagemod:e_fac_bread", "villagemod:e_fac_wheat",
+                        "villagemod:e_center_main_1")) {
                     ConstructionPlans.totalNeeds(ConstructionPlans.get(server, id).orElseThrow())
                             .forEach((item, n) -> expected.merge(item, n, Integer::sum));
                 }
@@ -66,51 +70,34 @@ public class StarterChestClientGameTest implements FabricClientGameTest {
                     throw new AssertionError("expected 2 adults + 1 child, got " + village.residentKinds().values());
                 }
 
-                // As três obras já estão na fila e COMEÇADAS (o kit cobre todas).
+                // As quatro obras já estão na fila e COMEÇADAS (o kit cobre todas).
                 List<String> sites = village.sites().stream()
                         .map(site -> site.blueprintId() + (site.started() ? "(started)" : "(queued)")).toList();
                 System.out.println("[villagemod-test] sites after founding: " + sites);
-                if (!sites.equals(List.of("villagemod:test_house_1(started)", "villagemod:e_fac_bread(started)",
-                        "villagemod:e_fac_wheat(started)"))) {
-                    throw new AssertionError("expected house, bakery and wheat field started, got " + sites);
+                if (!sites.equals(List.of("villagemod:test_house_1(started)", "villagemod:e_fac_wheat(started)",
+                        "villagemod:e_fac_bread(started)", "villagemod:e_center_main_1(started)"))) {
+                    throw new AssertionError("expected house, wheat field, bakery and plaza started, got " + sites);
                 }
 
-                // Ordem das obras: casa -> padaria e campo (comida base) -> melhoria da casa.
+                // Ordem das obras: casa -> campo (produz o trigo) -> padaria (gasta o trigo) -> praça -> melhoria da casa.
                 BlockCoord origin = new BlockCoord(10, y, 10);
                 Building house = new Building("villagemod:test_house_1", origin);
                 Building bakery = new Building("villagemod:e_fac_bread", new BlockCoord(-10, y, -10));
                 Building field = new Building("villagemod:e_fac_wheat", new BlockCoord(-10, y, 10));
                 String second = plan(server, 3, List.of(house));
-                String third = plan(server, 3, List.of(house, bakery));
-                String fourth = plan(server, 3, List.of(house, bakery, field));
-                System.out.println("[villagemod-test] planner order: house -> " + second + " -> " + third + " -> " + fourth);
-                if (!second.equals("villagemod:e_fac_bread") || !third.equals("villagemod:e_fac_wheat")
-                        || !fourth.equals("villagemod:test_house_2")) {
-                    throw new AssertionError("wrong build order: " + second + ", " + third + ", " + fourth);
+                String third = plan(server, 3, List.of(house, field));
+                String fourth = plan(server, 3, List.of(house, field, bakery));
+                Building plaza = new Building("villagemod:e_center_main_1", new BlockCoord(10, y, -10));
+                String fifth = plan(server, 3, List.of(house, field, bakery, plaza));
+                System.out.println("[villagemod-test] planner order: house -> " + second + " -> " + third + " -> " + fourth
+                        + " -> " + fifth);
+                if (!second.equals("villagemod:e_fac_wheat") || !third.equals("villagemod:e_fac_bread")
+                        || !fourth.equals("villagemod:e_center_main_1") || !fifth.equals("villagemod:test_house_2")) {
+                    throw new AssertionError("wrong build order: " + second + ", " + third + ", " + fourth + ", " + fifth);
                 }
             });
             context.waitTicks(10);
             context.takeScreenshot("starter_chest");
-
-            // Acelera: os 2 adultos constroem a casa e a padaria ao mesmo tempo.
-            // Mede quantos ticks de jogo as obras levam (para comparar melhorias no caminho do construtor).
-            long startTick = world.getServer().computeOnServer(server -> server.overworld().getGameTime());
-            world.getServer().runCommand("tick sprint 9000");
-            world.getServer().waitFor(server -> VillageSavedData.get(server).all().getFirst().buildings().size() >= 2, 6000);
-            world.getServer().runCommand("tick sprint stop");
-            world.getServer().runOnServer(server -> {
-                Village village = VillageSavedData.get(server).all().getFirst();
-                System.out.println("[villagemod-test] house + bakery took " + (server.overworld().getGameTime() - startTick)
-                        + " game ticks");
-                System.out.println("[villagemod-test] buildings: " + village.buildings().stream().map(Building::blueprintId).toList()
-                        + " | sites: " + village.sites().stream().map(s -> s.blueprintId() + " started=" + s.started()
-                        + " missing=" + s.missing()).toList()
-                        + " | chest: " + VillageChests.totals(server.overworld(), village));
-            });
-            world.getServer().runCommand("tp @p 0 ~20 -14");
-            context.waitTicks(20);
-            world.getConnection().waitForChunksRender();
-            context.takeScreenshot("starter_buildings_done");
         }
     }
 

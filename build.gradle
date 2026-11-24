@@ -42,6 +42,15 @@ fabricApi {
 	}
 }
 
+// Rodar SÓ alguns testes: .\gradlew runClientGameTest -Ptests=StarterChest,Construction
+// (nomes das classes, sem o "ClientGameTest" do fim; sem -Ptests roda todos).
+// O nome vai para o jogo como propriedade do Java; cada teste confere com GameTests.shouldRun.
+tasks.named("runClientGameTest") {
+	if (project.hasProperty("tests")) {
+		jvmArgs "-Dvillagemod.tests=${project.property('tests')}"
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

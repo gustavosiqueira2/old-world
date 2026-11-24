@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "com.villagemod.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"GameSpeedMixin",
+		"TestOptionsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

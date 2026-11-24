@@ -21,14 +21,13 @@ public final class ModCreativeTabs {
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, MAIN_TAB_KEY, FabricCreativeModeTab.builder()
                 // Nome da aba: vem da tradução "itemGroup.villagemod.main" (pt_br.json / en_us.json).
                 .title(Component.translatable("itemGroup.villagemod.main"))
-                // Ícone da aba: o Bloco de Rubi.
-                .icon(() -> new ItemStack(ModBlocks.RUBY_BLOCK))
+                // Ícone da aba: o Marco da Vila.
+                .icon(() -> new ItemStack(ModBlocks.VILLAGE_MARKER))
                 // O que aparece dentro da aba, nesta ordem. Todo bloco ou item novo entra aqui.
                 .displayItems((context, output) -> {
-                    output.accept(ModBlocks.RUBY_BLOCK);
-                    output.accept(ModBlocks.RUBY_BRICKS);
                     output.accept(ModBlocks.VILLAGE_MARKER);
                     output.accept(ModBlocks.BREAD_OVEN);
+                    output.accept(ModBlocks.FRONT_MARKER);
                     output.accept(ModItems.COPPER_COIN);
                     output.accept(ModItems.SILVER_COIN);
                     output.accept(ModItems.GOLD_COIN);

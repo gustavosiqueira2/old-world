@@ -1,5 +1,6 @@
 package com.villagemod.client.view;
 
+import com.villagemod.world.BuildReasons;
 import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.core.need.NeedReport;
 import com.villagemod.core.need.NeedStatus;
@@ -59,19 +60,19 @@ public final class VillagePanels {
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 6;
     // Tarefas
-    private static final int TASKS_PANEL_WIDTH = 200;
+    static final int TASKS_PANEL_WIDTH = 200;
     private static final int TASK_BASE_HEIGHT = 32;        // nome, barra e linha do trabalhador
     private static final int TASK_GAP = 4;                 // espaço entre duas tarefas
     private static final int PRIORITY_SIZE = 14;           // o quadradinho com o número da prioridade
-    private static final int MISSING_LINE_HEIGHT = 10;     // linha extra "Faltam: ..." quando falta material
+    static final int MISSING_LINE_HEIGHT = 10;     // linha extra "Faltam: ..." quando falta material
     private static final int MATERIALS_HEADER_HEIGHT = 12; // linha clicável "Materiais"
-    private static final int MATERIAL_ROW_HEIGHT = 17;     // uma linha por material (ícone 16x16)
+    static final int MATERIAL_ROW_HEIGHT = 17;     // uma linha por material (ícone 16x16)
     private static final int MAX_MATERIAL_ROWS = 10;
     // Moradores
     private static final int RESIDENTS_PANEL_WIDTH = 176;
     private static final int RESIDENT_ROW_HEIGHT = 20;
     // Necessidades (mesma largura das tarefas: ficam uma em cima da outra, na coluna da direita)
-    private static final int NEED_ROW_HEIGHT = 22;
+    private static final int NEED_ROW_HEIGHT = 32; // 3 linhas: nome/estado, estoque, saldo (H5.6)
     // Dados novos do servidor a cada 1 segundo, enquanto algum painel estiver visível.
     private static final int REFRESH_TICKS = 20;
 
@@ -485,7 +486,7 @@ public final class VillagePanels {
     }
 
     // Fundo, borda, título e (na visão) o alfinete de um painel, que vira uma área clicável.
-    private static void extractFrame(GuiGraphicsExtractor graphics, Font font, int left, int top, int panelWidth,
+    static void extractFrame(GuiGraphicsExtractor graphics, Font font, int left, int top, int panelWidth,
                                      int panelHeight, Component title, boolean pinned, boolean interactive, ClickKind pinKind) {
         // nextStratum: desenha o painel numa "camada" acima de tudo que já foi desenhado.
         graphics.nextStratum();
@@ -619,6 +620,9 @@ public final class VillagePanels {
         if (showsMissing(task)) {
             height += MISSING_LINE_HEIGHT;
         }
+        if (BuildReasons.text(task.build().reason()) != null) {
+            height += MISSING_LINE_HEIGHT;
+        }
         if (!task.materials().isEmpty()) {
             height += MATERIALS_HEADER_HEIGHT;
             if (expandedTasks.contains(task.key())) {
@@ -695,6 +699,13 @@ public final class VillagePanels {
             graphics.text(font, font.substrByWidth(missingText(task.missing()), textWidth).getString(), textLeft, lineY, 0xFFFF6060);
             lineY += MISSING_LINE_HEIGHT;
         }
+        // H5.5: por que a vila escolheu esta obra: "Motivo: Comida faltando" (azul claro).
+        Component reason = BuildReasons.text(build.reason());
+        if (reason != null) {
+            Component line = Component.translatable("reason.villagemod.label", reason);
+            graphics.text(font, font.substrByWidth(line, textWidth).getString(), textLeft, lineY, 0xFF80C8FF);
+            lineY += MISSING_LINE_HEIGHT;
+        }
         // "[+] Materiais (6)": clicável na visão, abre/fecha a lista completa de materiais desta tarefa.
         List<VillageTasksPayload.MaterialInfo> materials = task.materials();
         if (!materials.isEmpty()) {
@@ -768,6 +779,18 @@ public final class VillagePanels {
             graphics.text(font, status, right - font.width(status), y + 1, statusColor(report.status()));
             graphics.text(font, Component.translatable("screen.villagemod.village_view.need_supply",
                     report.supply(), VillageNeeds.daysText(report)), textLeft, y + 11, 0xFFAAAAAA);
+            // H5.6: saldo por dia e quantos moradores ainda cabem: "+2 por dia: cabem mais 2".
+            if (info.balance() != VillageSummaryPayload.NeedInfo.NO_BALANCE) {
+                int balance = info.balance();
+                String signed = balance > 0 ? "+" + balance : String.valueOf(balance);
+                Component line = balance > 0
+                        ? Component.translatable("screen.villagemod.village_view.need_balance_room", signed, balance)
+                        : balance == 0
+                        ? Component.translatable("screen.villagemod.village_view.need_balance_full", signed)
+                        : Component.translatable("screen.villagemod.village_view.need_balance_short", signed);
+                int color = balance > 0 ? 0xFF7FD46A : balance == 0 ? 0xFFE0A040 : 0xFFFF6060;
+                graphics.text(font, font.substrByWidth(line, right - textLeft).getString(), textLeft, y + 21, color);
+            }
             y += NEED_ROW_HEIGHT;
         }
         return top + panelHeight;
@@ -851,13 +874,13 @@ public final class VillagePanels {
     }
 
     // O ROSTO de um morador: o quadrado 8x8 que começa em (8, 8) da textura 64x64, desenhado com 16x16 pixels.
-    private static void extractFace(GuiGraphicsExtractor graphics, String kind, int variant, int x, int y) {
+    static void extractFace(GuiGraphicsExtractor graphics, String kind, int variant, int x, int y) {
         Identifier skin = SettlerRenderer.textureFor(SettlerKind.fromId(kind), variant);
         graphics.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64);
     }
 
     // Uma linha da lista de materiais: ícone, nome e "tem/precisa" (verde se dá, vermelho se falta).
-    private static void extractMaterialRow(GuiGraphicsExtractor graphics, Font font, VillageTasksPayload.MaterialInfo material,
+    static void extractMaterialRow(GuiGraphicsExtractor graphics, Font font, VillageTasksPayload.MaterialInfo material,
                                            int x, int y, int rowWidth) {
         ItemStack stack = stackOf(material.item());
         if (!stack.isEmpty()) {
@@ -881,7 +904,7 @@ public final class VillagePanels {
     }
 
     // Chave de tradução do que o trabalhador está fazendo.
-    private static String phaseKey(String status, VillageTasksPayload.BuildInfo build) {
+    static String phaseKey(String status, VillageTasksPayload.BuildInfo build) {
         return switch (status) {
             case "fetching" -> "screen.villagemod.village_view.phase_fetching";
             case "waiting" -> "screen.villagemod.village_view.phase_waiting";
@@ -900,7 +923,7 @@ public final class VillagePanels {
     }
 
     // "Faltam: 20x Tábuas de Carvalho" e, se faltar mais de um tipo de item, "(+N)".
-    private static Component missingText(Map<String, Integer> missing) {
+    static Component missingText(Map<String, Integer> missing) {
         Map.Entry<String, Integer> first = missing.entrySet().iterator().next();
         ItemStack stack = stackOf(first.getKey());
         Component itemName = stack.isEmpty() ? Component.literal(first.getKey()) : stack.getHoverName();
@@ -911,7 +934,7 @@ public final class VillagePanels {
     }
 
     // O ItemStack de um id ("minecraft:oak_log"); vazio se o item não existe (mod removido, por exemplo).
-    private static ItemStack stackOf(String id) {
+    static ItemStack stackOf(String id) {
         Identifier identifier = Identifier.tryParse(id);
         return identifier != null && BuiltInRegistries.ITEM.containsKey(identifier)
                 ? new ItemStack(BuiltInRegistries.ITEM.getValue(identifier))

@@ -260,8 +260,10 @@ public class IsometricViewScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // ESC fecha primeiro os painéis SOLTOS (os fixados ficam). Sem nada para fechar: sai da visão.
-        if (event.key() == InputConstants.KEY_ESCAPE && VillagePanels.closeUnpinned()) {
+        // ESC tira primeiro a construção selecionada, depois fecha os painéis SOLTOS (os fixados
+        // ficam). Sem nada para fechar: sai da visão.
+        if (event.key() == InputConstants.KEY_ESCAPE
+                && (BuildingHighlight.deselect() || VillagePanels.closeUnpinned())) {
             return true;
         }
         // (O giro com setas/A/D é feito no tick, enquanto a tecla estiver SEGURADA.)
@@ -275,7 +277,14 @@ public class IsometricViewScreen extends Screen {
         if (VillagePanels.mouseClicked(event.x(), event.y(), event.button())) {
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        if (super.mouseClicked(event, doubleClick)) {
+            return true; // um dos botões
+        }
+        // Clique no mundo: seleciona a construção embaixo do mouse (no chão vazio, tira a seleção).
+        // O painel de informações aparece no canto inferior direito.
+        // Aceita os DOIS botões: no computador do usuário o clique esquerdo chega ao jogo como botão 1
+        // (visto no log), e no mundo o botão direito não tinha outra função.
+        return (event.button() == 0 || event.button() == 1) && BuildingHighlight.selectHovered();
     }
 
     // Roda do mouse: aproxima ou afasta.
@@ -302,6 +311,8 @@ public class IsometricViewScreen extends Screen {
                 || getFocused() == needsButton) {
             setFocused(null);
         }
+        // Silhueta da construção selecionada / embaixo do mouse, antes de tudo (fica por baixo dos painéis).
+        BuildingHighlight.extractOutline(graphics, fov);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
         // (O nome da vila fica no painel da vila, no canto superior esquerdo.)
         // As dicas ficam centralizadas no espaço À DIREITA dos botões (centralizadas na tela inteira,
@@ -319,6 +330,19 @@ public class IsometricViewScreen extends Screen {
         extractButtonIcon(graphics, needsButton, VillagePanels.needsIcon(), VillagePanels.needsOpen());
 
         VillagePanels.extract(graphics, font, width, height, true, mouseX, mouseY);
+        BuildingInfoPanel.extract(graphics, font, width, height); // construção clicada (canto inferior direito)
+
+        // Destaque da construção embaixo do mouse (o contorno é desenhado no mundo, pelo BuildingHighlight).
+        // Com o mouse em cima de um botão, não destaca nada.
+        boolean overButton = (inventoryButton != null && inventoryButton.isMouseOver(mouseX, mouseY))
+                || (tasksButton != null && tasksButton.isMouseOver(mouseX, mouseY))
+                || (residentsButton != null && residentsButton.isMouseOver(mouseX, mouseY))
+                || (needsButton != null && needsButton.isMouseOver(mouseX, mouseY));
+        if (overButton) {
+            BuildingHighlight.updateHover(-1, -1, 0, 0, fov);
+        } else {
+            BuildingHighlight.updateHover(mouseX, mouseY, width, height, fov);
+        }
     }
 
     private static void extractButtonIcon(GuiGraphicsExtractor graphics, @Nullable Button button, ItemStack icon, boolean open) {
@@ -344,6 +368,7 @@ public class IsometricViewScreen extends Screen {
         Minecraft client = Minecraft.getInstance();
         if (active == this) {
             active = null; // o mixin para de trocar o FOV
+            BuildingHighlight.clear();
         }
         if (camera != null) {
             client.setCameraEntity(previousCamera != null ? previousCamera : client.player);

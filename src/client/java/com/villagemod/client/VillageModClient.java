@@ -1,5 +1,7 @@
 package com.villagemod.client;
 
+import com.villagemod.client.view.BuildingHighlight;
+import com.villagemod.client.view.BuildingInfoPanel;
 import com.villagemod.client.debug.VillageDebugRenderer;
 import com.villagemod.client.render.SettlerRenderer;
 import com.villagemod.client.view.IsometricViewScreen;
@@ -40,6 +42,8 @@ public class VillageModClient implements ClientModInitializer {
         // a cada segundo. As respostas do servidor vão direto para eles (eles conferem se a resposta
         // é da vila certa, porque o jogador pode ter trocado de vila antes da resposta chegar).
         VillagePanels.initialize();
+        BuildingHighlight.initialize(); // contorno da construção embaixo do mouse, na visão isométrica
+        BuildingInfoPanel.initialize(); // informações da construção clicada, na visão isométrica
         ClientPlayNetworking.registerGlobalReceiver(VillageInventoryPayload.TYPE,
                 (payload, context) -> VillagePanels.receiveInventory(payload.villageId(), payload.villageName(), payload.items()));
         ClientPlayNetworking.registerGlobalReceiver(VillageTasksPayload.TYPE,

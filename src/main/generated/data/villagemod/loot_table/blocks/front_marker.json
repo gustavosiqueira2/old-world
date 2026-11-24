@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "villagemod:ruby_bricks"
+          "name": "villagemod:front_marker"
         }
       ],
       "rolls": 1

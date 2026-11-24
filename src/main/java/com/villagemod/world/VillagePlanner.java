@@ -3,8 +3,13 @@ package com.villagemod.world;
 import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.BuildingPlanner;
+import com.villagemod.core.need.NeedReport;
+import com.villagemod.core.need.NeedStatus;
+import com.villagemod.core.need.NeedType;
 import com.villagemod.core.village.BlockCoord;
+import com.villagemod.core.village.SettlerKind;
 import com.villagemod.core.village.Village;
+import com.villagemod.core.work.WorkplaceState;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -12,7 +17,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // A vila ESCOLHE O QUE CONSTRUIR (H4.5). A cada 30 segundos, para cada vila:
@@ -79,10 +86,11 @@ public final class VillagePlanner {
         buildings.addAll(pending);
 
         Optional<BuildingPlanner.Decision> decision = BuildingPlanner.next(
-                village.residents().size(), buildings, BlueprintLibrary.all(),
+                village.residents().size(), adults(village), buildings, BlueprintLibrary.all(),
                 blueprintId -> ConstructionPlans.get(server, blueprintId).map(ConstructionPlans.Plan::beds).orElse(0),
                 // Uma obra que nem terminou não pode ser melhorada ainda.
-                building -> !pending.contains(building) && SiteFinder.canUpgrade(level, village, building));
+                building -> !pending.contains(building) && SiteFinder.canUpgrade(level, village, building),
+                needs(village), workplaceStatus(village), FoodBalance.of(village).balance());
         if (decision.isEmpty()) {
             return Result.NOTHING;
         }
@@ -97,7 +105,7 @@ public final class VillagePlanner {
             BlockCoord origin = BlueprintLibrary.get(upgradeOf.blueprintId())
                     .map(b -> b.upgrade().originFrom(upgradeOf.origin()))
                     .orElse(upgradeOf.origin());
-            villages.startConstruction(village, chosen.blueprint().id(), origin);
+            villages.startConstruction(village, chosen.blueprint().id(), origin, chosen.reason());
             Component oldName = BlueprintLibrary.get(upgradeOf.blueprintId())
                     .<Component>map(b -> Component.translatable(b.nameKey()))
                     .orElse(Component.literal(upgradeOf.blueprintId()));
@@ -107,12 +115,54 @@ public final class VillagePlanner {
             if (spot.isEmpty()) {
                 return Result.NO_SPACE;
             }
-            villages.startConstruction(village, chosen.blueprint().id(), spot.get());
+            villages.startConstruction(village, chosen.blueprint().id(), spot.get(), chosen.reason());
             message = Component.translatable("message.villagemod.village_plans_build", village.name(), name,
                     spot.get().x(), spot.get().y(), spot.get().z());
         }
-        level.players().forEach(player -> player.sendSystemMessage(message));
+        // H5.5: o motivo no fim da mensagem: "... (em 10, 64, -3). Motivo: Comida faltando"
+        Component reason = BuildReasons.text(chosen.reason());
+        if (reason != null) {
+            message = message.copy().append(" ").append(Component.translatable("reason.villagemod.label", reason));
+        }
+        Component finalMessage = message; // a lambda abaixo só aceita variável que não muda mais
+        level.players().forEach(player -> player.sendSystemMessage(finalMessage));
         VillageWork.schedule(server, village); // já confere o material e reparte o trabalho, sem esperar
         return Result.STARTED;
+    }
+
+    // Quantos moradores são adultos (o tipo fica salvo na vila; sem tipo conta como adulto).
+    public static int adults(Village village) {
+        return (int) village.residents().stream()
+                .filter(id -> !SettlerKind.CHILD.id().equals(village.residentKinds().get(id)))
+                .count();
+    }
+
+    // O estado de cada necessidade agora (H5.5).
+    public static Map<NeedType, NeedStatus> needs(Village village) {
+        Map<NeedType, NeedStatus> needs = new EnumMap<>(NeedType.class);
+        for (NeedReport report : VillageNeeds.reports(village)) {
+            needs.put(report.type(), report.status());
+        }
+        return needs;
+    }
+
+    // Vagas cheias / falta de insumo de cada local, pelo quadro de tarefas (Village.assignments) e
+    // pelo status que o Workplaces.tick deixou. Uma obra da fila ainda não tem ninguém: "false".
+    public static BuildingPlanner.WorkplaceStatus workplaceStatus(Village village) {
+        return new BuildingPlanner.WorkplaceStatus() {
+            @Override
+            public boolean full(Building building) {
+                return Workplaces.of(building)
+                        .map(workplace -> village.workersOf(building.workKey()).size() >= workplace.workers())
+                        .orElse(false);
+            }
+
+            @Override
+            public boolean starved(Building building) {
+                // get (e não village.workplace(...)) para não criar estado para uma obra da fila.
+                WorkplaceState state = village.workplaces().get(building.workKey());
+                return state != null && "no_input".equals(state.status());
+            }
+        };
     }
 }

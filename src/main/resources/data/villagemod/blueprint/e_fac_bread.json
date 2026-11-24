@@ -12,12 +12,9 @@
     "workstation": "villagemod:bread_oven",
     "profession": "baker",
     "tool": "minecraft:bread",
-    "production": {
-      "item": "minecraft:bread",
-      "per_day": 4,
-      "inputs": {
-        "minecraft:wheat": 3
-      }
-    }
-  }
+    "recipes": [
+      "villagemod:bread"
+    ]
+  },
+  "provides": "food"
 }

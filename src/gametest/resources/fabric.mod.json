@@ -11,9 +11,20 @@
 			"com.villagemod.test.ConstructionClientGameTest",
 			"com.villagemod.test.NeedsClientGameTest",
 			"com.villagemod.test.StarterChestClientGameTest",
-			"com.villagemod.test.WorkplaceClientGameTest"
+			"com.villagemod.test.BuilderClientGameTest",
+			"com.villagemod.test.WorkplaceClientGameTest",
+			"com.villagemod.test.PlannerClientGameTest",
+			"com.villagemod.test.GrowthClientGameTest",
+			"com.villagemod.test.HighlightClientGameTest",
+			"com.villagemod.test.SpeedProbeClientGameTest"
 		]
 	},
+	"mixins": [
+		{
+			"config": "villagemod-test.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"villagemod": "*"
 	}

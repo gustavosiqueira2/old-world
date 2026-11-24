@@ -47,9 +47,12 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!GameTests.shouldRun(getClass())) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
-            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
+            world.getServer().runCommand(GameTests.SPEED); // regra do projeto: testes sempre acelerados (500 ticks/s)
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
             BlockPos chestPos = CHEST_OFFSET.offset(0, y, 0);
@@ -97,8 +100,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             // Sem as lajes, a obra fica na fila SEM COMEÇAR. Acelera um pouco e confere que nada foi feito.
             world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
                     .map(v -> !v.sites().isEmpty() && "queued".equals(v.sites().get(0).status())).orElse(false), 100);
-            world.getServer().runCommand("tick sprint 600");
-            world.getServer().waitFor(server -> !server.tickRateManager().isSprinting(), 3000);
+            context.waitTicks(600); // 30 segundos de jogo: tempo de sobra para alguém (errado) começar
             world.getServer().runOnServer(server -> {
                 var site = VillageSavedData.get(server).findById(villageId).orElseThrow().sites().get(0);
                 System.out.println("[villagemod-test] queued, started=" + site.started() + " progress=" + site.progress()
@@ -129,10 +131,8 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
             // O material do telhado chega: o construtor busca e termina a casa.
             world.getServer().runOnServer(server -> VillageChests.put(
                     (Container) server.overworld().getBlockEntity(chestPos), Items.OAK_SLAB, ROOF_SLABS));
-            world.getServer().runCommand("tick sprint 4000");
             world.getServer().waitFor(server -> VillageSavedData.get(server).findById(villageId)
-                    .map(v -> v.sites().isEmpty()).orElse(false), 3000);
-            world.getServer().runCommand("tick sprint stop");
+                    .map(v -> v.sites().isEmpty()).orElse(false), 6000);
 
             // Confere: a casa está completa E o baú ficou vazio (gastou exatamente o que a casa pede).
             world.getServer().runOnServer(server -> {

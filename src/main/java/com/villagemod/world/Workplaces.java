@@ -5,6 +5,7 @@ import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.Workplace;
+import com.villagemod.core.economy.ProductionRecipe;
 import com.villagemod.core.village.Village;
 import com.villagemod.core.work.WorkplaceState;
 import net.minecraft.core.BlockPos;
@@ -104,7 +105,7 @@ public final class Workplaces {
         // Primeiro os locais que produzem do nada (campo), depois os que gastam insumos (padaria):
         // assim o trigo que acabou de sair já serve para o pão no mesmo segundo.
         List<Building> ordered = new ArrayList<>(village.buildings());
-        ordered.sort(Comparator.comparing(b -> of(b).map(w -> !w.inputs().isEmpty()).orElse(false)));
+        ordered.sort(Comparator.comparing(b -> of(b).map(Workplace::needsInputs).orElse(false)));
         for (Building building : ordered) {
             Optional<Workplace> found = of(building);
             if (found.isEmpty()) {
@@ -114,44 +115,50 @@ public final class Workplaces {
             WorkplaceState state = village.workplace(building);
 
             // Quantos dos trabalhadores deste local estão NO POSTO agora (os outros ainda estão a caminho).
+            // "effort" conta em MEIOS: 2 por trabalhador bem alimentado, 1 por quem está com fome
+            // (com fome trabalha na metade da velocidade, H5.6).
             List<UUID> workers = village.workersOf(building.workKey());
             int atPost = 0;
+            int effort = 0;
             for (UUID worker : workers) {
                 if (level.getEntity(worker) instanceof SettlerEntity settler && settler.isAtWorkstation()) {
                     atPost++;
+                    effort += village.isHungry(worker) ? 1 : 2;
                 }
             }
             state.setStatus(atPost > 0 ? "working" : workers.isEmpty() ? "" : "walking");
             state.setMissing(Map.of());
 
-            if (atPost == 0 || !workplace.produces()) {
+            List<ProductionRecipe> recipes = workplace.loadedRecipes();
+            if (atPost == 0 || recipes.isEmpty()) {
                 continue;
             }
-            Optional<Item> output = BuiltInRegistries.ITEM.getOptional(Identifier.parse(workplace.output()));
-            if (output.isEmpty()) {
-                continue; // item que não existe (erro de digitação no JSON)
-            }
             // O relógio anda 1 tick por trabalhador no posto: 2 trabalhadores = 2 vezes mais rápido.
-            int perItem = workplace.ticksPerItem();
-            int progress = state.progress() + ticks * atPost;
-            // Cada vez que o relógio completa, sai 1 item: gasta os insumos (H5.4) e guarda o item.
-            while (progress >= perItem) {
-                Map<String, Integer> missing = missingInputs(level, village, workplace.inputs());
+            int progress = state.progress() + ticks * effort / 2;
+            // Cada vez que o relógio completa um CICLO da receita: gasta os insumos e guarda as saídas.
+            while (true) {
+                ProductionRecipe recipe = currentRecipe(level, village, workplace);
+                if (progress < recipe.workTicks()) {
+                    break;
+                }
+                Map<String, Integer> missing = missingInputs(level, village, recipe.inputs());
                 if (!missing.isEmpty()) {
-                    // Falta insumo (ex.: trigo): o local PAUSA com o item "quase pronto", esperando.
+                    // Nenhuma receita tem os insumos (ex.: sem trigo): o local PAUSA com o ciclo
+                    // "quase pronto", esperando. O painel mostra o que falta da primeira receita.
                     state.setStatus("no_input");
                     state.setMissing(missing);
-                    progress = perItem;
+                    progress = recipe.workTicks();
                     break;
                 }
-                if (VillageChests.putInVillage(level, village, output.get(), 1) == 0) {
-                    // Baús cheios: o local PAUSA com o item pronto, esperando espaço.
+                if (!fits(level, village, recipe.outputs())) {
+                    // Baús cheios: o local PAUSA com o ciclo pronto, esperando espaço.
                     state.setStatus("full");
-                    progress = perItem;
+                    progress = recipe.workTicks();
                     break;
                 }
-                takeInputs(level, village, workplace.inputs());
-                progress -= perItem;
+                takeInputs(level, village, recipe.inputs());
+                storeOutputs(level, village, recipe.outputs());
+                progress -= recipe.workTicks();
                 producedSomething = true;
             }
             villages.setWorkProgress(village, building, progress);
@@ -161,7 +168,38 @@ public final class Workplaces {
         }
     }
 
-    // Quais insumos de 1 item ainda faltam nos baús da vila ({itemId: quanto falta}). Vazio = tem tudo.
+    // A receita que o local está fazendo agora: a PRIMEIRA da lista que tem todos os insumos nos baús;
+    // se nenhuma tem, a primeira da lista (é dela que o painel mostra o tempo e o que falta).
+    // Só chame com workplace.produces() == true.
+    public static ProductionRecipe currentRecipe(ServerLevel level, Village village, Workplace workplace) {
+        List<ProductionRecipe> recipes = workplace.loadedRecipes();
+        for (ProductionRecipe recipe : recipes) {
+            if (missingInputs(level, village, recipe.inputs()).isEmpty()) {
+                return recipe;
+            }
+        }
+        return recipes.getFirst();
+    }
+
+    // Todas as saídas de um ciclo cabem nos baús? (cada uma conferida sozinha: com 2 saídas
+    // diferentes disputando o último espaço vazio, pode sobrar 1 pilha; é raro e aceitável por enquanto)
+    private static boolean fits(ServerLevel level, Village village, Map<String, Integer> outputs) {
+        for (Map.Entry<String, Integer> output : outputs.entrySet()) {
+            Optional<Item> item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(output.getKey()));
+            if (item.isPresent() && VillageChests.roomFor(level, village, item.get()) < output.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Guarda as saídas de um ciclo nos baús da vila (chamado depois de conferir com fits).
+    private static void storeOutputs(ServerLevel level, Village village, Map<String, Integer> outputs) {
+        outputs.forEach((id, amount) -> BuiltInRegistries.ITEM.getOptional(Identifier.parse(id))
+                .ifPresent(item -> VillageChests.putInVillage(level, village, item, amount)));
+    }
+
+    // Quais insumos de 1 ciclo ainda faltam nos baús da vila ({itemId: quanto falta}). Vazio = tem tudo.
     private static Map<String, Integer> missingInputs(ServerLevel level, Village village, Map<String, Integer> inputs) {
         Map<String, Integer> missing = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> input : inputs.entrySet()) {

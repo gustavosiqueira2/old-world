@@ -23,7 +23,7 @@ public final class ModRegistry {
         // Classe só com métodos static: ninguém precisa criar um "new ModRegistry()".
     }
 
-    // Cria um id do mod: id("ruby_block") vira "villagemod:ruby_block".
+    // Cria um id do mod: id("village_marker") vira "villagemod:village_marker".
     public static Identifier id(String name) {
         return Identifier.fromNamespaceAndPath(VillageMod.MOD_ID, name);
     }
@@ -43,7 +43,7 @@ public final class ModRegistry {
         // As Properties precisam saber o próprio id (setId), senão o jogo dá erro ao iniciar.
         T block = Registry.register(BuiltInRegistries.BLOCK, blockKey, factory.apply(properties.setId(blockKey)));
 
-        // useBlockDescriptionPrefix(): o item usa o nome do bloco ("block.villagemod.ruby_block").
+        // useBlockDescriptionPrefix(): o item usa o nome do bloco ("block.villagemod.village_marker").
         registerItem(name, new Item.Properties().useBlockDescriptionPrefix(),
                 itemProperties -> new BlockItem(block, itemProperties));
         return block;

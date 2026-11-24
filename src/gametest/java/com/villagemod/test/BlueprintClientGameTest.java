@@ -15,10 +15,13 @@ public class BlueprintClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!GameTests.shouldRun(getClass())) {
+            return;
+        }
         // Cria um mundo de teste (plano, sempre com as mesmas configurações).
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
-            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
+            world.getServer().runCommand(GameTests.SPEED); // regra do projeto: testes sempre acelerados (500 ticks/s)
 
             // Altura do chão em (0, 5): o primeiro bloco livre acima do terreno.
             int y = world.getServer().computeOnServer(server ->

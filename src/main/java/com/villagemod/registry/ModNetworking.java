@@ -1,5 +1,16 @@
 package com.villagemod.registry;
 
+import com.villagemod.core.economy.ProductionRecipe;
+import com.villagemod.core.construction.BlueprintLibrary;
+import com.villagemod.core.construction.Blueprint;
+import com.villagemod.network.BuildingInfoPayload;
+import com.villagemod.network.RequestBuildingInfoPayload;
+import net.minecraft.server.MinecraftServer;
+import com.villagemod.core.village.BlockCoord;
+import com.villagemod.network.VillageBuildingsPayload;
+import com.villagemod.network.RequestVillageBuildingsPayload;
+import com.villagemod.core.need.NeedType;
+import com.villagemod.world.FoodBalance;
 import com.villagemod.content.entity.SettlerEntity;
 import com.villagemod.core.construction.Building;
 import com.villagemod.core.construction.ConstructionSite;
@@ -58,6 +69,8 @@ public final class ModNetworking {
         PayloadTypeRegistry.clientboundPlay().register(VillageTasksPayload.TYPE, VillageTasksPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VillageSummaryPayload.TYPE, VillageSummaryPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VillageResidentsPayload.TYPE, VillageResidentsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(VillageBuildingsPayload.TYPE, VillageBuildingsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(BuildingInfoPayload.TYPE, BuildingInfoPayload.STREAM_CODEC);
         // serverbound = do cliente para o servidor.
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageInventoryPayload.TYPE, RequestVillageInventoryPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageTasksPayload.TYPE, RequestVillageTasksPayload.STREAM_CODEC);
@@ -65,6 +78,23 @@ public final class ModNetworking {
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageSummaryPayload.TYPE, RequestVillageSummaryPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestVillageResidentsPayload.TYPE, RequestVillageResidentsPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SetTaskPriorityPayload.TYPE, SetTaskPriorityPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestVillageBuildingsPayload.TYPE, RequestVillageBuildingsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestBuildingInfoPayload.TYPE, RequestBuildingInfoPayload.STREAM_CODEC);
+
+        // Tudo sobre uma construção clicada na visão (painel do canto inferior direito).
+        ServerPlayNetworking.registerGlobalReceiver(RequestBuildingInfoPayload.TYPE, (payload, context) ->
+                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
+                    BuildingInfoPayload info = buildingInfo(context.server(), village, payload);
+                    if (info != null) {
+                        ServerPlayNetworking.send(context.player(), info);
+                    }
+                }));
+
+        // Formato das construções (destaque ao passar o mouse na visão isométrica).
+        ServerPlayNetworking.registerGlobalReceiver(RequestVillageBuildingsPayload.TYPE, (payload, context) ->
+                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village ->
+                        ServerPlayNetworking.send(context.player(),
+                                new VillageBuildingsPayload(village.id(), buildingShapes(context.server(), village)))));
 
         // Resumo da vila (painel do canto superior esquerdo): nome, adultos e crianças; e as necessidades.
         ServerPlayNetworking.registerGlobalReceiver(RequestVillageSummaryPayload.TYPE, (payload, context) -> {
@@ -93,8 +123,11 @@ public final class ModNetworking {
                 }
             }
             // Necessidades (H5.1): calculadas pela cópia dos baús, que o VillageChestScanner atualiza.
+            // H5.6: a comida também leva o saldo por dia.
+            int foodBalance = FoodBalance.of(village).balance();
             List<VillageSummaryPayload.NeedInfo> needs = VillageNeeds.reports(village).stream()
-                    .map(report -> new VillageSummaryPayload.NeedInfo(report.type().id(), report.supply(), report.perDay()))
+                    .map(report -> new VillageSummaryPayload.NeedInfo(report.type().id(), report.supply(), report.perDay(),
+                            report.type() == NeedType.FOOD ? foodBalance : VillageSummaryPayload.NeedInfo.NO_BALANCE))
                     .toList();
             ServerPlayNetworking.send(context.player(),
                     new VillageSummaryPayload(village.id(), village.name(), adults, children, needs));
@@ -202,7 +235,8 @@ public final class ModNetworking {
                     // Ainda não começou (esperando 100% do material) também aparece como parada.
                     !site.started() || site.isBlocked(level.getGameTime()), workerInfo(worker), site.status(), site.missing(),
                     materials(level, village, site, worker),
-                    new VillageTasksPayload.BuildInfo(site.blueprintId(), site.progress(), clearSteps, buildSteps)));
+                    new VillageTasksPayload.BuildInfo(site.blueprintId(), site.progress(), clearSteps, buildSteps,
+                            site.reason())));
         }
         // H5.2: os locais de trabalho. A barra mostra o progresso do PRÓXIMO item produzido
         // (BuildInfo sem fase de limpeza: progress / ticks por item).
@@ -218,12 +252,129 @@ public final class ModNetworking {
                     // Faltando insumo (ex.: trigo): manda o que falta, para o painel mostrar "Faltam: ...".
                     false, workerInfo(worker), state.status(), state.missing(), List.of(),
                     new VillageTasksPayload.BuildInfo(building.blueprintId(), state.progress(), 0,
-                            workplace.produces() ? workplace.ticksPerItem() : 0)));
+                            workplace.produces() ? Workplaces.currentRecipe(level, village, workplace).workTicks() : 0, "")));
         }
         // A ordem do distribuidor: prioridade maior primeiro. sort é "estável": com a mesma
         // prioridade, mantém a ordem acima (obras na ordem da fila, depois os locais de trabalho).
         tasks.sort(Comparator.comparingInt(VillageTasksPayload.TaskInfo::priority).reversed());
         ServerPlayNetworking.send(player, new VillageTasksPayload(village.id(), village.name(), tasks));
+    }
+
+    // Junta tudo o que dá para mostrar sobre a construção (obra ou prédio pronto). null = não existe mais.
+    @Nullable
+    private static BuildingInfoPayload buildingInfo(MinecraftServer server, Village village, RequestBuildingInfoPayload request) {
+        ServerLevel level = VillageWork.levelOf(server, village);
+        if (level == null) {
+            return null;
+        }
+        BlockCoord origin = new BlockCoord(request.x(), request.y(), request.z());
+        String blueprintId = request.blueprintId();
+        ConstructionSite site = village.sites().stream()
+                .filter(s -> s.blueprintId().equals(blueprintId) && s.origin().equals(origin))
+                .findFirst().orElse(null);
+        Building building = village.buildings().stream()
+                .filter(b -> b.blueprintId().equals(blueprintId) && b.origin().equals(origin))
+                .findFirst().orElse(null);
+        if (site == null && building == null) {
+            return null;
+        }
+        Blueprint blueprint = BlueprintLibrary.get(blueprintId).orElse(null);
+        var plan = ConstructionPlans.get(server, blueprintId);
+        int buildingLevel = blueprint != null ? blueprint.level() : 1;
+        String category = blueprint != null ? blueprint.category().id() : "";
+        String upgradeTo = blueprint != null && blueprint.upgrade() != null ? blueprint.upgrade().blueprintId() : "";
+
+        // Camas: quantas a planta tem e quem dorme nelas (morador com a cama dentro da caixa do prédio).
+        int beds = plan.map(ConstructionPlans.Plan::beds).orElse(0);
+        List<String> bedOwners = new ArrayList<>();
+        if (site == null && plan.isPresent()) {
+            var size = plan.get().size();
+            for (UUID resident : village.residents()) {
+                if (level.getEntity(resident) instanceof SettlerEntity settler && settler.getBedPos() != null) {
+                    BlockPos bed = settler.getBedPos();
+                    if (bed.getX() >= origin.x() && bed.getY() >= origin.y() && bed.getZ() >= origin.z()
+                            && bed.getX() < origin.x() + size.getX() && bed.getY() < origin.y() + size.getY()
+                            && bed.getZ() < origin.z() + size.getZ()) {
+                        bedOwners.add(settler.getName().getString());
+                    }
+                }
+            }
+        }
+
+        if (site != null) {
+            UUID workerId = village.workerOf(site.taskKey());
+            Entity worker = workerId == null ? null : level.getEntity(workerId);
+            List<VillageTasksPayload.WorkerInfo> workers = worker == null ? List.of() : List.of(workerInfo(worker));
+            boolean loaded = level.isLoaded(new BlockPos(origin.x(), origin.y(), origin.z()));
+            return new BuildingInfoPayload(village.id(), blueprintId, origin.x(), origin.y(), origin.z(), true,
+                    buildingLevel, category, upgradeTo, site.reason(), site.priority(),
+                    site.started() ? site.status() : "queued", site.missing(),
+                    site.progress(), plan.map(p -> p.clearOrder().size()).orElse(0),
+                    plan.map(p -> p.buildOrder().size()).orElse(0), 0,
+                    workers, 1, "", Map.of(), Map.of(), beds, List.of(),
+                    loaded ? materials(level, village, site, worker) : List.of());
+        }
+
+        // Prédio pronto: se for local de trabalho, os trabalhadores, a receita e o progresso.
+        Workplace workplace = Workplaces.of(building).orElse(null);
+        List<VillageTasksPayload.WorkerInfo> workers = new ArrayList<>();
+        int priority = 0;
+        String status = "";
+        Map<String, Integer> missing = Map.of();
+        int progress = 0;
+        int cycleTicks = 0;
+        Map<String, Integer> inputs = Map.of();
+        Map<String, Integer> outputs = Map.of();
+        if (workplace != null) {
+            for (UUID id : village.workersOf(building.workKey())) {
+                workers.add(workerInfo(level.getEntity(id)));
+            }
+            WorkplaceState state = village.workplaces().get(building.workKey());
+            if (state != null) {
+                priority = state.priority();
+                status = state.status();
+                missing = state.missing();
+                progress = state.progress();
+            }
+            if (workplace.produces()) {
+                ProductionRecipe recipe = Workplaces.currentRecipe(level, village, workplace);
+                cycleTicks = recipe.workTicks();
+                inputs = recipe.inputs();
+                outputs = recipe.outputs();
+            }
+        }
+        return new BuildingInfoPayload(village.id(), blueprintId, origin.x(), origin.y(), origin.z(), false,
+                buildingLevel, category, upgradeTo, "", priority, status, missing, progress, 0, 0, cycleTicks,
+                workers, workplace != null ? workplace.workers() : 0, workplace != null ? workplace.profession() : "",
+                inputs, outputs, beds, bedOwners, List.of());
+    }
+
+    // O formato de cada prédio pronto e de cada obra (as obras primeiro: numa melhoria, a obra e o
+    // prédio antigo ocupam o mesmo lugar, e o destaque deve mostrar a obra).
+    private static List<VillageBuildingsPayload.Shape> buildingShapes(MinecraftServer server, Village village) {
+        List<VillageBuildingsPayload.Shape> shapes = new ArrayList<>();
+        village.sites().forEach(site -> shapeOf(server, site.blueprintId(), site.origin()).ifPresent(shapes::add));
+        village.buildings().forEach(building ->
+                shapeOf(server, building.blueprintId(), building.origin()).ifPresent(shapes::add));
+        return shapes;
+    }
+
+    private static Optional<VillageBuildingsPayload.Shape> shapeOf(MinecraftServer server, String blueprintId, BlockCoord origin) {
+        return ConstructionPlans.get(server, blueprintId).map(plan -> {
+            int sx = plan.size().getX();
+            int sy = plan.size().getY();
+            int sz = plan.size().getZ();
+            byte[] solid = new byte[(sx * sy * sz + 7) / 8];
+            plan.target().forEach((pos, state) -> {
+                // Todo bloco da planta que não é ar (a silhueta do campo inclui o trigo e a água).
+                if (!state.isAir() && pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0
+                        && pos.getX() < sx && pos.getY() < sy && pos.getZ() < sz) {
+                    int i = VillageBuildingsPayload.Shape.index(pos.getX(), pos.getY(), pos.getZ(), sx, sz);
+                    solid[i >> 3] |= (byte) (1 << (i & 7));
+                }
+            });
+            return new VillageBuildingsPayload.Shape(blueprintId, origin.x(), origin.y(), origin.z(), sx, sy, sz, solid);
+        });
     }
 
     private static VillageTasksPayload.WorkerInfo workerInfo(@Nullable Entity worker) {

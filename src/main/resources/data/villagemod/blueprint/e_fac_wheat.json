@@ -11,9 +11,8 @@
     "workstation": "minecraft:composter",
     "profession": "farmer",
     "tool": "minecraft:wooden_hoe",
-    "production": {
-      "item": "minecraft:wheat",
-      "per_day": 12
-    }
+    "recipes": [
+      "villagemod:wheat"
+    ]
   }
 }

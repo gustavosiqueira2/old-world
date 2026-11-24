@@ -1,5 +1,6 @@
 package com.villagemod.content.entity;
 
+import java.util.Optional;
 import com.mojang.serialization.Codec;
 import com.villagemod.content.item.BedAssignerItem;
 import com.villagemod.core.village.SettlerDialogue;
@@ -207,6 +208,27 @@ public class SettlerEntity extends PathfinderMob {
         updateHome();
     }
 
+    // Está com fome (não comeu na última refeição da vila)? Com fome ele trabalha na metade da
+    // velocidade (H5.6). Só no servidor; sem vila, nunca.
+    public boolean isHungry() {
+        return villageId != NO_VILLAGE && level() instanceof ServerLevel serverLevel
+                && VillageSavedData.get(serverLevel.getServer()).findById(villageId)
+                        .map(village -> village.isHungry(getUUID())).orElse(false);
+    }
+
+    // Vai EMBORA da vila para sempre (H5.6: passou dias demais sem comer). Larga o que carregava
+    // no chão, solta uma nuvem de fumaça e some do mundo. Quem chama já tirou ele da lista da vila.
+    public void leaveForever() {
+        if (level() instanceof ServerLevel serverLevel) {
+            carried.forEach((item, count) -> spawnAtLocation(serverLevel, new ItemStack(item, count)));
+            carried.clear();
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                    getX(), getY() + 1, getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+        }
+        leaveVillage();
+        discard();
+    }
+
     // O morador fica sem vila (por exemplo, a vila foi abandonada).
     public void leaveVillage() {
         this.villageId = NO_VILLAGE;
@@ -233,7 +255,10 @@ public class SettlerEntity extends PathfinderMob {
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0)      // 10 corações, igual ao jogador
-                .add(Attributes.MOVEMENT_SPEED, 0.25); // mesma velocidade de um porco ou vaca
+                .add(Attributes.MOVEMENT_SPEED, 0.25) // mesma velocidade de um porco ou vaca
+                // Até onde o pathfinding procura caminho (o padrão é 16 blocos). A vila tem raio 32:
+                // com 16, o caminho do baú até uma obra do outro lado da vila falhava e ele "travava".
+                .add(Attributes.FOLLOW_RANGE, 64.0);
     }
 
     // Declara os dados sincronizados e seus valores iniciais.
@@ -358,9 +383,14 @@ public class SettlerEntity extends PathfinderMob {
         // De tempos em tempos, no servidor: a minha vila ainda existe? Se o marco foi quebrado
         // enquanto eu estava longe (num chunk não carregado), é aqui que eu descubro.
         if (villageId != NO_VILLAGE && tickCount % VILLAGE_CHECK_INTERVAL == 0
-                && level() instanceof ServerLevel serverLevel
-                && VillageSavedData.get(serverLevel.getServer()).findById(villageId).isEmpty()) {
-            leaveVillage();
+                && level() instanceof ServerLevel serverLevel) {
+            Optional<Village> village = VillageSavedData.get(serverLevel.getServer()).findById(villageId);
+            if (village.isEmpty()) {
+                leaveVillage();
+            } else if (!village.get().residents().contains(getUUID())) {
+                // A vila me tirou da lista enquanto eu estava longe (H5.6: fui embora de fome).
+                leaveForever();
+            }
         }
     }
 

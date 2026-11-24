@@ -117,13 +117,15 @@ public class VillageMarkerBlock extends Block {
     }
 
     // Plantas que SEMPRE entram no kit inicial, além da primeira casa (pedido do usuário).
-    private static final List<String> STARTER_BLUEPRINTS = List.of("villagemod:e_fac_bread", "villagemod:e_fac_wheat"); // padaria e campo de trigo
+    // campo de trigo, padaria e a praça
+    private static final List<String> STARTER_BLUEPRINTS = List.of("villagemod:e_fac_wheat", "villagemod:e_fac_bread",
+            "villagemod:e_center_main_1");
 
     // Enche o baú com TODOS os itens das primeiras obras da vila:
     //  - a primeira casa: pergunta ao mesmo BuildingPlanner que o VillagePlanner usa (com os moradores
     //    que acabaram de chegar e nenhum prédio), então o kit combina com a casa que será construída,
     //    mesmo se as plantas mudarem;
-    //  - as plantas da lista STARTER_BLUEPRINTS (a padaria e o campo de trigo).
+    //  - as plantas da lista STARTER_BLUEPRINTS (o campo de trigo, a padaria e a praça).
     // Se não couber tudo no baú, o resto cai no chão em cima dele.
     private static void fillStarterChest(ServerLevel level, Village village, BlockPos chestPos) {
         if (!(level.getBlockEntity(chestPos) instanceof Container chest)) {
@@ -160,7 +162,9 @@ public class VillageMarkerBlock extends Block {
     }
 
     // Faz nascer um morador num lugar aleatório perto do marco, já como morador da vila.
-    private static void spawnResident(ServerLevel level, Village village, BlockPos marker, SettlerKind kind) {
+    // Também usado pela chegada de moradores novos (VillageGrowth, H5.6).
+    @Nullable
+    public static SettlerEntity spawnResident(ServerLevel level, Village village, BlockPos marker, SettlerKind kind) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int x = marker.getX() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
         int z = marker.getZ() + random.nextInt(-SPAWN_SPREAD, SPAWN_SPREAD + 1);
@@ -178,6 +182,7 @@ public class VillageMarkerBlock extends Block {
         if (settler != null) {
             villages(level).addResident(village, settler.getUUID(), settler.getKind().id());
         }
+        return settler;
     }
 
     // Chamado quando alguém clica com o botão direito no bloco (sem item especial na mão).

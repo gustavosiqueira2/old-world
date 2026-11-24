@@ -18,12 +18,17 @@ public record VillageSummaryPayload(int villageId, String villageName, int adult
 
     // Uma necessidade: o id ("food"), quanto tem no estoque e quanto a vila gasta por dia.
     // O cliente calcula os dias e o estado com o NeedReport do core (a mesma conta do servidor).
-    public record NeedInfo(String need, int supply, int perDay) {
+    // H5.6: "balance" = saldo por dia (produzido - gasto), que diz quantos moradores ainda cabem.
+    // NO_BALANCE = esta necessidade não tem saldo calculado.
+    public record NeedInfo(String need, int supply, int perDay, int balance) {
+
+        public static final int NO_BALANCE = Integer.MIN_VALUE;
 
         public static final StreamCodec<RegistryFriendlyByteBuf, NeedInfo> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, NeedInfo::need,
                 ByteBufCodecs.VAR_INT, NeedInfo::supply,
                 ByteBufCodecs.VAR_INT, NeedInfo::perDay,
+                ByteBufCodecs.INT, NeedInfo::balance,
                 NeedInfo::new);
     }
 

@@ -52,9 +52,11 @@ public class VillageSavedData extends SavedData {
             Codec.INT.optionalFieldOf("progress", 0).forGetter(ConstructionSite::progress),
             Codec.INT.optionalFieldOf("priority", WorkTask.DEFAULT_PRIORITY).forGetter(ConstructionSite::priority),
             // Saves antigos não tinham "started": essas obras já estavam andando, então contam como começadas.
-            Codec.BOOL.optionalFieldOf("started", true).forGetter(ConstructionSite::started)
-    ).apply(instance, (blueprint, x, y, z, progress, priority, started) ->
-            new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress, priority, started)));
+            Codec.BOOL.optionalFieldOf("started", true).forGetter(ConstructionSite::started),
+            // H5.5: por que a vila escolheu a obra ("" = pedida pelo jogador, ou save antigo).
+            Codec.STRING.optionalFieldOf("reason", "").forGetter(ConstructionSite::reason)
+    ).apply(instance, (blueprint, x, y, z, progress, priority, started, reason) ->
+            new ConstructionSite(blueprint, new BlockCoord(x, y, z), progress, priority, started, reason)));
 
     // Um prédio pronto (H4.4): {blueprint: "villagemod:test_house_1", x: .., y: .., z: ..}.
     private static final Codec<Building> BUILDING_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -212,8 +214,13 @@ public class VillageSavedData extends SavedData {
     // ---- Obras (H4.2) ----
 
     public ConstructionSite startConstruction(Village village, String blueprintId, BlockCoord origin) {
+        return startConstruction(village, blueprintId, origin, "");
+    }
+
+    // "reason": por que a vila escolheu esta obra (veja BuildingPlanner); "" = pedida pelo jogador.
+    public ConstructionSite startConstruction(Village village, String blueprintId, BlockCoord origin, String reason) {
         // Toda obra nova entra na fila SEM começar: o VillageWork começa quando houver 100% do material.
-        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY, false);
+        ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY, false, reason);
         village.addSite(site);
         setDirty();
         return site;

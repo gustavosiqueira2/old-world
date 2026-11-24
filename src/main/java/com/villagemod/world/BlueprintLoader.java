@@ -8,6 +8,7 @@ import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.construction.BuildingCategory;
 import com.villagemod.core.construction.Workplace;
 import com.villagemod.core.economy.ResourceType;
+import com.villagemod.core.need.NeedType;
 import com.villagemod.core.village.BlockCoord;
 import net.minecraft.core.Vec3i;
 import com.villagemod.registry.ModRegistry;
@@ -37,56 +38,36 @@ import java.util.Optional;
 //     "upgrade": { "blueprint": "villagemod:small_house_2", "offset": [0, 0, 0] },    <- opcional
 //     "workplace": { "workers": 1, "workstation": "villagemod:bread_oven", "profession": "baker",
 //                    "tool": "minecraft:bread",
-//                    "production": { "item": "minecraft:bread", "per_day": 4,
-//                                    "inputs": { "minecraft:wheat": 3 } } } }       <- opcional (H5.2/H5.4)
+//                    "recipes": ["villagemod:bread"] },                 <- opcional (H5.2; receitas: H5.3)
+//     "provides": "food" }                                              <- opcional (H5.5)
 public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
     // O que vem do JSON, antes de virar um Blueprint do core.
     public record BlueprintJson(Identifier structure, int level, int yOffset, String category, Map<String, Integer> cost,
-                                Optional<UpgradeJson> upgrade, Optional<WorkplaceJson> workplace) {
+                                Optional<UpgradeJson> upgrade, Optional<WorkplaceJson> workplace,
+                                Optional<String> provides) {
     }
 
-    // "production": { "item": "minecraft:bread", "per_day": 4 }
-    public record ProductionJson(Identifier item, int perDay, Map<Identifier, Integer> inputs) {
-    }
-
-    // "workplace": { "workers": 1, "workstation": "...", "profession": "baker", "tool": "...", "production": {...} }
+    // "workplace": { "workers": 1, "workstation": "...", "profession": "baker", "tool": "...",
+    //                "recipes": ["villagemod:bread"] }
     public record WorkplaceJson(int workers, Optional<Identifier> workstation, String profession,
-                                Optional<Identifier> tool, Optional<ProductionJson> production) {
+                                Optional<Identifier> tool, List<Identifier> recipes) {
     }
-
-    private static final Codec<ProductionJson> PRODUCTION_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Identifier.CODEC.fieldOf("item").forGetter(ProductionJson::item),
-            Codec.INT.fieldOf("per_day").forGetter(ProductionJson::perDay),
-            // H5.4: o que cada item gasta, ex.: "inputs": {"minecraft:wheat": 3}
-            Codec.unboundedMap(Identifier.CODEC, Codec.INT).optionalFieldOf("inputs", Map.of())
-                    .forGetter(ProductionJson::inputs)
-    ).apply(instance, ProductionJson::new));
 
     private static final Codec<WorkplaceJson> WORKPLACE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("workers", 1).forGetter(WorkplaceJson::workers),
             Identifier.CODEC.optionalFieldOf("workstation").forGetter(WorkplaceJson::workstation),
             Codec.STRING.optionalFieldOf("profession", "worker").forGetter(WorkplaceJson::profession),
             Identifier.CODEC.optionalFieldOf("tool").forGetter(WorkplaceJson::tool),
-            PRODUCTION_CODEC.optionalFieldOf("production").forGetter(WorkplaceJson::production)
+            // H5.3: as receitas ficam em data/<ns>/production/; aqui só os ids delas.
+            Identifier.CODEC.listOf().optionalFieldOf("recipes", List.of()).forGetter(WorkplaceJson::recipes)
     ).apply(instance, WorkplaceJson::new));
 
     // "upgrade": { "blueprint": "villagemod:test_house_2", "offset": [-5, 0, 0] }
     // Vec3i.CODEC lê a lista de 3 números [x, y, z]. Sem "offset", o canto é o mesmo (0, 0, 0).
     public record UpgradeJson(Identifier blueprint, Vec3i offset) {
-    }
-
-    // Os insumos com ids em texto (o core não conhece Identifier); quantidades menores que 1 são ignoradas.
-    private static Map<String, Integer> inputsOf(ProductionJson production) {
-        Map<String, Integer> inputs = new java.util.LinkedHashMap<>();
-        production.inputs().forEach((item, amount) -> {
-            if (amount > 0) {
-                inputs.put(item.toString(), amount);
-            }
-        });
-        return inputs;
     }
 
     private static final Codec<UpgradeJson> UPGRADE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -103,7 +84,9 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             Codec.STRING.optionalFieldOf("category", BuildingCategory.DECORATION.id()).forGetter(BlueprintJson::category),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("cost", Map.of()).forGetter(BlueprintJson::cost),
             UPGRADE_CODEC.optionalFieldOf("upgrade").forGetter(BlueprintJson::upgrade),
-            WORKPLACE_CODEC.optionalFieldOf("workplace").forGetter(BlueprintJson::workplace)
+            WORKPLACE_CODEC.optionalFieldOf("workplace").forGetter(BlueprintJson::workplace),
+            // H5.5: "provides": "food" = a necessidade que o prédio atende.
+            Codec.STRING.optionalFieldOf("provides").forGetter(BlueprintJson::provides)
     ).apply(instance, BlueprintJson::new));
 
     public BlueprintLoader() {
@@ -139,11 +122,16 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
                     w.workstation().map(Identifier::toString).orElse(""),
                     w.profession(),
                     w.tool().map(Identifier::toString).orElse(""),
-                    w.production().map(p -> p.item().toString()).orElse(""),
-                    w.production().map(ProductionJson::perDay).orElse(0),
-                    w.production().map(BlueprintLoader::inputsOf).orElse(Map.of()))).orElse(null);
+                    w.recipes().stream().map(Identifier::toString).toList())).orElse(null);
+            NeedType provides = json.provides().map(need -> {
+                NeedType type = NeedType.fromId(need);
+                if (type == null) {
+                    LOGGER.warn("Blueprint {}: unknown need '{}' in provides, ignored", id, need);
+                }
+                return type;
+            }).orElse(null);
             blueprints.add(new Blueprint(id.toString(), json.structure().toString(), json.level(), json.yOffset(),
-                    category, cost, upgrade, workplace));
+                    category, cost, upgrade, workplace, provides));
         });
         // Avisa no log se uma melhoria aponta para uma planta que não existe (erro de digitação).
         blueprints.stream().filter(b -> b.upgrade() != null && !loaded.containsKey(Identifier.parse(b.upgrade().blueprintId())))

@@ -50,13 +50,15 @@ public record VillageTasksPayload(int villageId, String villageName, List<TaskIn
 
     // O progresso de uma tarefa de CONSTRUIR: qual planta e em que passo está. A obra tem duas fases
     // (veja ConstructionPlans): primeiro "clearSteps" passos de LIMPEZA, depois "buildSteps" de CONSTRUÇÃO.
-    public record BuildInfo(String blueprintId, int progress, int clearSteps, int buildSteps) {
+    // "reason" = por que a vila escolheu a obra (H5.5, veja BuildReasons); "" = sem motivo para mostrar.
+    public record BuildInfo(String blueprintId, int progress, int clearSteps, int buildSteps, String reason) {
 
         public static final StreamCodec<RegistryFriendlyByteBuf, BuildInfo> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, BuildInfo::blueprintId,
                 ByteBufCodecs.VAR_INT, BuildInfo::progress,
                 ByteBufCodecs.VAR_INT, BuildInfo::clearSteps,
                 ByteBufCodecs.VAR_INT, BuildInfo::buildSteps,
+                ByteBufCodecs.STRING_UTF8, BuildInfo::reason,
                 BuildInfo::new);
 
         // Ainda está limpando o terreno?

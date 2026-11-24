@@ -4,6 +4,7 @@ import com.villagemod.core.construction.Blueprint;
 import com.villagemod.core.construction.BlueprintLibrary;
 import com.villagemod.core.construction.ConstructionSite;
 import com.villagemod.core.village.BlockCoord;
+import com.villagemod.registry.ModBlocks;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -25,10 +26,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // Transforma uma planta (.nbt) numa LISTA DE PASSOS de obra, sempre na mesma ordem:
 //
@@ -54,8 +57,12 @@ public final class ConstructionPlans {
     // "target" = o bloco que a planta quer em cada posição (para não "limpar" o que já está certo).
     // "bedHeads" = as cabeceiras das camas (posição relativa ao canto): a vila usa para saber se falta
     // casa (beds()) e para dar cada cama a um morador quando o prédio fica pronto (VillageBeds).
+    // "keepTerrain" = posições na altura do CHÃO onde a planta tem ar: a obra não mexe nelas e o terreno
+    // do mapa continua ali (o prédio "se encaixa" no chão, em vez de cavar uma vala em volta). Veja build().
+    // "entrance" = onde estava o Marcador de Frente na planta (relativa ao canto), ou null se a planta
+    // não tem. É o lugar em pé na frente da porta; a rua vai ligar ali (no bloco de baixo).
     public record Plan(Vec3i size, List<BlockPos> clearOrder, List<Step> buildOrder, Map<BlockPos, BlockState> target,
-                       List<BlockPos> bedHeads) {
+                       List<BlockPos> bedHeads, Set<BlockPos> keepTerrain, @Nullable BlockPos entrance) {
         // Quantas camas o prédio tem.
         public int beds() {
             return bedHeads.size();
@@ -86,15 +93,16 @@ public final class ConstructionPlans {
             return Optional.of(cached);
         }
         Optional<Plan> plan = BlueprintLibrary.get(blueprintId)
-                .flatMap(blueprint -> server.getStructureTemplateManager().get(Identifier.parse(blueprint.structure())))
-                .map(ConstructionPlans::build);
+                .flatMap(blueprint -> server.getStructureTemplateManager().get(Identifier.parse(blueprint.structure()))
+                        .map(template -> build(template, blueprint.yOffset())));
         plan.ifPresent(p -> CACHE.put(blueprintId, p));
         return plan;
     }
 
     // Monta o plano a partir da estrutura. Usamos o save() da estrutura (que devolve o mesmo
     // formato do arquivo .nbt) porque a lista interna de blocos não é pública.
-    private static Plan build(StructureTemplate template) {
+    // "yOffset" = o da planta (JSON): diz qual camada da planta fica na altura do chão do mapa.
+    private static Plan build(StructureTemplate template, int yOffset) {
         CompoundTag tag = template.save(new CompoundTag());
 
         // Paleta: a lista de "tipos de bloco" da planta. Cada bloco aponta para um número dela.
@@ -109,24 +117,64 @@ public final class ConstructionPlans {
         }
 
         Map<BlockPos, BlockState> target = new HashMap<>();
+        BlockPos entrance = null;
         ListTag blocksTag = tag.getListOrEmpty("blocks");
         for (int i = 0; i < blocksTag.size(); i++) {
             CompoundTag block = blocksTag.getCompoundOrEmpty(i);
             ListTag pos = block.getListOrEmpty("pos");
             int stateIndex = block.getIntOr("state", 0);
             if (stateIndex >= 0 && stateIndex < palette.size()) {
-                target.put(new BlockPos(pos.getIntOr(0, 0), pos.getIntOr(1, 0), pos.getIntOr(2, 0)), palette.get(stateIndex));
+                BlockPos relative = new BlockPos(pos.getIntOr(0, 0), pos.getIntOr(1, 0), pos.getIntOr(2, 0));
+                BlockState state = palette.get(stateIndex);
+                if (state.is(ModBlocks.FRONT_MARKER)) {
+                    // O Marcador de Frente não é construído: anota a posição e, para a obra, ali é AR.
+                    // (Se a planta tiver mais de um, vale o primeiro.)
+                    if (entrance == null) {
+                        entrance = relative;
+                    }
+                    state = Blocks.AIR.defaultBlockState();
+                }
+                target.put(relative, state);
             }
         }
 
         Vec3i size = template.getSize();
 
-        // 1) Limpeza: de cima para baixo, toda a caixa do prédio (+ um pouco acima).
+        // TERRENO QUE FICA: as plantas só têm os blocos necessários; o resto é ar. Sem isto, o ar da
+        // camada do chão virava "cavar": o construtor abria uma vala em volta do prédio.
+        // Regra, para cada coluna (x, z) da planta: o ar ABAIXO do bloco construído mais baixo dela, e até a
+        // altura do chão, fica com o que já está no mapa. Coluna sem nenhum bloco = só a camada do chão.
+        // "groundY" = camada da planta que fica no lugar do bloco de chão (yOffset -1 -> camada 0;
+        // yOffset 0 -> -1, ou seja, nenhuma: o prédio fica todo em cima do chão e nada é mantido).
+        int groundY = -yOffset - 1;
+        Map<Long, Integer> lowestBuilt = new HashMap<>(); // coluna (x, z) -> y do bloco mais baixo
+        for (Map.Entry<BlockPos, BlockState> entry : target.entrySet()) {
+            if (!entry.getValue().isAir()) {
+                BlockPos p = entry.getKey();
+                lowestBuilt.merge(columnKey(p.getX(), p.getZ()), p.getY(), Math::min);
+            }
+        }
+        Set<BlockPos> keepTerrain = new HashSet<>();
+        for (int z = 0; z < size.getZ(); z++) {
+            for (int x = 0; x < size.getX(); x++) {
+                int lowest = lowestBuilt.getOrDefault(columnKey(x, z), Integer.MAX_VALUE);
+                for (int y = 0; y <= groundY && y < lowest && y < size.getY(); y++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    keepTerrain.add(p);
+                    target.remove(p); // não é "ar que a planta quer": é "tanto faz, deixa o do mapa"
+                }
+            }
+        }
+
+        // 1) Limpeza: de cima para baixo, toda a caixa do prédio (+ um pouco acima), menos o terreno que fica.
         List<BlockPos> clearOrder = new ArrayList<>();
         for (int y = size.getY() - 1 + CLEAR_EXTRA_HEIGHT; y >= 0; y--) {
             for (int z = 0; z < size.getZ(); z++) {
                 for (int x = 0; x < size.getX(); x++) {
-                    clearOrder.add(new BlockPos(x, y, z));
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (!keepTerrain.contains(p)) {
+                        clearOrder.add(p);
+                    }
                 }
             }
         }
@@ -147,7 +195,12 @@ public final class ConstructionPlans {
                 .sorted(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingInt(p -> p.getZ())
                         .thenComparingInt(p -> p.getX()))
                 .toList();
-        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads);
+        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads, Set.copyOf(keepTerrain), entrance);
+    }
+
+    // Junta x e z num número só, para usar como chave de coluna.
+    private static long columnKey(int x, int z) {
+        return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
     // Descobre o próximo passo que AINDA PRECISA ser feito, pulando os que já estão prontos
@@ -184,6 +237,32 @@ public final class ConstructionPlans {
 
         villages.setProgress(site, progress);
         return action;
+    }
+
+    // ESPIA as próximas "limit" posições onde ainda há trabalho (limpar ou colocar), na ordem da obra,
+    // SEM mudar o progresso. O construtor usa para escolher um lugar de onde alcance VÁRIOS blocos
+    // seguidos, em vez de andar de novo a cada bloco.
+    public static List<BlockPos> upcomingPositions(ServerLevel level, ConstructionSite site, Plan plan, int limit) {
+        BlockCoord o = site.origin();
+        BlockPos origin = new BlockPos(o.x(), o.y(), o.z());
+        List<BlockPos> positions = new ArrayList<>();
+        for (int i = site.progress(); i < plan.totalSteps() && positions.size() < limit; i++) {
+            if (i < plan.clearOrder().size()) {
+                BlockPos relative = plan.clearOrder().get(i);
+                BlockPos pos = origin.offset(relative);
+                BlockState current = level.getBlockState(pos);
+                if (!current.isAir() && !current.equals(plan.target().getOrDefault(relative, Blocks.AIR.defaultBlockState()))) {
+                    positions.add(pos);
+                }
+            } else {
+                Step step = plan.buildOrder().get(i - plan.clearOrder().size());
+                BlockPos pos = origin.offset(step.relative());
+                if (!level.getBlockState(pos).equals(step.state())) {
+                    positions.add(pos);
+                }
+            }
+        }
+        return positions;
     }
 
     // O que colocar AGORA para a ação de construir "action". Normalmente é só o bloco da ação.

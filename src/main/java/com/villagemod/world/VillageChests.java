@@ -185,6 +185,28 @@ public final class VillageChests {
         return total;
     }
 
+    // Quantas unidades de "item" ainda cabem nos baús carregados da vila (pilhas iguais incompletas
+    // + espaços vazios). Usado pela produção (H5.3) antes de completar um ciclo.
+    public static int roomFor(ServerLevel level, Village village, Item item) {
+        int room = 0;
+        int maxStack = new ItemStack(item).getMaxStackSize();
+        for (VillageChest chest : village.chests()) {
+            LoadedChest loaded = load(level, chest);
+            if (loaded == null) {
+                continue;
+            }
+            for (int slot = 0; slot < loaded.container().getContainerSize(); slot++) {
+                ItemStack stack = loaded.container().getItem(slot);
+                if (stack.isEmpty()) {
+                    room += maxStack;
+                } else if (stack.is(item)) {
+                    room += Math.max(0, stack.getMaxStackSize() - stack.getCount());
+                }
+            }
+        }
+        return room;
+    }
+
     private static boolean hasSpace(Container container) {
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack stack = container.getItem(slot);

@@ -31,9 +31,12 @@ public class NeedsClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!GameTests.shouldRun(getClass())) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
-            world.getServer().runCommand("tick rate 200"); // regra do projeto: testes sempre acelerados
+            world.getServer().runCommand(GameTests.SPEED); // regra do projeto: testes sempre acelerados (500 ticks/s)
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
             BlockPos chestPos = new BlockPos(-3, y, 0);

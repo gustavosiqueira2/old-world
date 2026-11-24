@@ -1,0 +1,9 @@
+{
+  "inputs": {
+    "minecraft:wheat": 3
+  },
+  "outputs": {
+    "minecraft:bread": 1
+  },
+  "hours": 2.25
+}

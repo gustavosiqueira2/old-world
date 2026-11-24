@@ -24,14 +24,13 @@ public final class ModLanguageProvider {
 
         @Override
         public void generateTranslations(HolderLookup.Provider registries, TranslationBuilder translations) {
-            translations.add(ModBlocks.RUBY_BLOCK, "Ruby Block");
-            translations.add(ModBlocks.RUBY_BRICKS, "Ruby Bricks");
             translations.addCreativeModeTab(ModCreativeTabs.MAIN_TAB_KEY, "Village Mod");
             translations.add(ModItems.COPPER_COIN, "Copper Coin");
             translations.add(ModItems.SILVER_COIN, "Silver Coin");
             translations.add(ModItems.GOLD_COIN, "Gold Coin");
             translations.add(ModBlocks.VILLAGE_MARKER, "Village Marker");
             translations.add(ModBlocks.BREAD_OVEN, "Bread Oven");
+            translations.add(ModBlocks.FRONT_MARKER, "Front Marker");
             translations.add(ModEntities.SETTLER, "Settler");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Settler Spawn Egg");
             translations.add(ModItems.BED_ASSIGNER, "Bed Assigner (test)");
@@ -154,9 +153,12 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.test_house_2", "Test House (level 2)");
             translations.add("blueprint.villagemod.e_fac_bread", "Bakery");
             translations.add("blueprint.villagemod.e_fac_wheat", "Wheat Field");
+            translations.add("blueprint.villagemod.e_center_main_1", "Plaza");
             translations.add("command.villagemod.blueprints.empty", "No blueprints loaded.");
             translations.add("command.villagemod.blueprints.header", "Blueprints (%s):");
-            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s");
+            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - level %s - cost: %s - %s");
+            translations.add("command.villagemod.blueprints.front", "front: %s %s %s");
+            translations.add("command.villagemod.blueprints.no_front", "no front");
             translations.add("command.villagemod.blueprints.free", "free");
             translations.add("command.villagemod.build.unknown_blueprint", "Unknown blueprint: %s. Use /village blueprints.");
             translations.add("command.villagemod.build.missing_structure", "Structure file not found: %s");
@@ -168,6 +170,46 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.registered", "Registered as a building of %s.");
             translations.add("message.villagemod.village_plans_build", "%s decided to build: %s (at %s, %s, %s).");
             translations.add("message.villagemod.village_plans_upgrade", "%s decided to upgrade: %s -> %s.");
+            // H5.5: por que a vila escolheu a obra.
+            translations.add("reason.villagemod.label", "Reason: %s");
+            translations.add("reason.villagemod.beds", "Not enough beds");
+            translations.add("reason.villagemod.need_missing", "%s missing");
+            translations.add("reason.villagemod.need_low", "%s low");
+            translations.add("reason.villagemod.work", "New workplace");
+            translations.add("reason.villagemod.upgrade", "Upgrade");
+            translations.add("reason.villagemod.decoration", "Decoration");
+            translations.add("reason.villagemod.center", "Village center");
+            translations.add("reason.villagemod.growth", "Room to grow");
+            // Painel de informações da construção clicada (visão isométrica).
+            translations.add("building_category.villagemod.house", "House");
+            translations.add("building_category.villagemod.work", "Workplace");
+            translations.add("building_category.villagemod.decoration", "Decoration");
+            translations.add("screen.villagemod.building.kind", "%s · Level %s");
+            translations.add("screen.villagemod.building.state_site", "Under construction");
+            translations.add("screen.villagemod.building.state_done", "Finished");
+            translations.add("screen.villagemod.building.priority", "Priority: %s");
+            translations.add("screen.villagemod.building.phase_clearing", "Clearing the ground");
+            translations.add("screen.villagemod.building.phase_building", "Building");
+            translations.add("screen.villagemod.building.builder", "Builder (%s):");
+            translations.add("screen.villagemod.building.no_builder", "No builder right now");
+            translations.add("screen.villagemod.building.materials", "Materials left (have/need):");
+            translations.add("screen.villagemod.building.profession", "Job: %s");
+            translations.add("screen.villagemod.building.recipe", "Recipe: %s → %s");
+            translations.add("screen.villagemod.building.recipe_free", "Makes: %s");
+            translations.add("screen.villagemod.building.cycle", "%s h of work per cycle");
+            translations.add("screen.villagemod.building.next_cycle", "Next cycle");
+            translations.add("screen.villagemod.building.workers", "Workers: %s/%s");
+            translations.add("screen.villagemod.building.no_workers", "Nobody working right now");
+            translations.add("screen.villagemod.building.beds", "Beds: %s/%s taken");
+            translations.add("screen.villagemod.building.upgrade", "Next level: %s");
+            translations.add("screen.villagemod.building.status", "Status: %s");
+            // H5.6: saldo de comida, chegada e partida de moradores.
+            translations.add("screen.villagemod.village_view.need_balance_room", "%s per day: room for %s more");
+            translations.add("screen.villagemod.village_view.need_balance_full", "%s per day: no room for more");
+            translations.add("screen.villagemod.village_view.need_balance_short", "%s per day: not enough food");
+            translations.add("message.villagemod.settler_arrived", "%s has moved to %s.");
+            translations.add("message.villagemod.settler_left_hungry", "%s left %s after %s days without food.");
+            translations.add("message.villagemod.someone", "A resident");
             translations.add("command.villagemod.autobuild.on", "%s now chooses and starts its constructions on its own.");
             translations.add("command.villagemod.autobuild.off", "%s no longer starts constructions on its own (queued ones continue).");
             translations.add("command.villagemod.plan.disabled", "Automatic building is off in this village (/village autobuild true).");
@@ -191,14 +233,13 @@ public final class ModLanguageProvider {
 
         @Override
         public void generateTranslations(HolderLookup.Provider registries, TranslationBuilder translations) {
-            translations.add(ModBlocks.RUBY_BLOCK, "Bloco de Rubi");
-            translations.add(ModBlocks.RUBY_BRICKS, "Tijolos de Rubi");
             translations.addCreativeModeTab(ModCreativeTabs.MAIN_TAB_KEY, "Mod de Vilas");
             translations.add(ModItems.COPPER_COIN, "Moeda de Cobre");
             translations.add(ModItems.SILVER_COIN, "Moeda de Prata");
             translations.add(ModItems.GOLD_COIN, "Moeda de Ouro");
             translations.add(ModBlocks.VILLAGE_MARKER, "Marco da Vila");
             translations.add(ModBlocks.BREAD_OVEN, "Forno de Pão");
+            translations.add(ModBlocks.FRONT_MARKER, "Marcador de Frente");
             translations.add(ModEntities.SETTLER, "Morador");
             translations.add(ModItems.SETTLER_SPAWN_EGG, "Ovo Gerador de Morador");
             translations.add(ModItems.BED_ASSIGNER, "Marcador de Cama (teste)");
@@ -316,9 +357,12 @@ public final class ModLanguageProvider {
             translations.add("blueprint.villagemod.test_house_2", "Casa de Teste (nível 2)");
             translations.add("blueprint.villagemod.e_fac_bread", "Padaria");
             translations.add("blueprint.villagemod.e_fac_wheat", "Campo de Trigo");
+            translations.add("blueprint.villagemod.e_center_main_1", "Praça");
             translations.add("command.villagemod.blueprints.empty", "Nenhuma planta carregada.");
             translations.add("command.villagemod.blueprints.header", "Plantas (%s):");
-            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s");
+            translations.add("command.villagemod.blueprints.entry", "  %s (%s) - nível %s - custo: %s - %s");
+            translations.add("command.villagemod.blueprints.front", "frente: %s %s %s");
+            translations.add("command.villagemod.blueprints.no_front", "sem frente");
             translations.add("command.villagemod.blueprints.free", "grátis");
             translations.add("command.villagemod.build.unknown_blueprint", "Planta desconhecida: %s. Use /village blueprints.");
             translations.add("command.villagemod.build.missing_structure", "Arquivo de estrutura não encontrado: %s");
@@ -329,6 +373,46 @@ public final class ModLanguageProvider {
             translations.add("command.villagemod.build.registered", "Registrado como prédio de %s.");
             translations.add("message.villagemod.village_plans_build", "%s decidiu construir: %s (em %s, %s, %s).");
             translations.add("message.villagemod.village_plans_upgrade", "%s decidiu melhorar: %s -> %s.");
+            // H5.5: por que a vila escolheu a obra.
+            translations.add("reason.villagemod.label", "Motivo: %s");
+            translations.add("reason.villagemod.beds", "Faltam camas");
+            translations.add("reason.villagemod.need_missing", "%s faltando");
+            translations.add("reason.villagemod.need_low", "%s baixa");
+            translations.add("reason.villagemod.work", "Novo local de trabalho");
+            translations.add("reason.villagemod.upgrade", "Melhoria");
+            translations.add("reason.villagemod.decoration", "Enfeite");
+            translations.add("reason.villagemod.center", "Centro da vila");
+            translations.add("reason.villagemod.growth", "Comida sobrando para crescer");
+            // Painel de informações da construção clicada (visão isométrica).
+            translations.add("building_category.villagemod.house", "Casa");
+            translations.add("building_category.villagemod.work", "Local de trabalho");
+            translations.add("building_category.villagemod.decoration", "Enfeite");
+            translations.add("screen.villagemod.building.kind", "%s · Nível %s");
+            translations.add("screen.villagemod.building.state_site", "Em construção");
+            translations.add("screen.villagemod.building.state_done", "Pronto");
+            translations.add("screen.villagemod.building.priority", "Prioridade: %s");
+            translations.add("screen.villagemod.building.phase_clearing", "Limpando o terreno");
+            translations.add("screen.villagemod.building.phase_building", "Construindo");
+            translations.add("screen.villagemod.building.builder", "Construtor (%s):");
+            translations.add("screen.villagemod.building.no_builder", "Ninguém construindo agora");
+            translations.add("screen.villagemod.building.materials", "Materiais que faltam (tem/precisa):");
+            translations.add("screen.villagemod.building.profession", "Profissão: %s");
+            translations.add("screen.villagemod.building.recipe", "Receita: %s → %s");
+            translations.add("screen.villagemod.building.recipe_free", "Produz: %s");
+            translations.add("screen.villagemod.building.cycle", "%s h de trabalho por ciclo");
+            translations.add("screen.villagemod.building.next_cycle", "Próximo ciclo");
+            translations.add("screen.villagemod.building.workers", "Trabalhadores: %s/%s");
+            translations.add("screen.villagemod.building.no_workers", "Ninguém trabalhando agora");
+            translations.add("screen.villagemod.building.beds", "Camas: %s/%s ocupadas");
+            translations.add("screen.villagemod.building.upgrade", "Próximo nível: %s");
+            translations.add("screen.villagemod.building.status", "Situação: %s");
+            // H5.6: saldo de comida, chegada e partida de moradores.
+            translations.add("screen.villagemod.village_view.need_balance_room", "%s por dia: cabem mais %s");
+            translations.add("screen.villagemod.village_view.need_balance_full", "%s por dia: não cabe mais ninguém");
+            translations.add("screen.villagemod.village_view.need_balance_short", "%s por dia: falta comida");
+            translations.add("message.villagemod.settler_arrived", "%s chegou para morar em %s.");
+            translations.add("message.villagemod.settler_left_hungry", "%s foi embora de %s: ficou %s dias sem comer.");
+            translations.add("message.villagemod.someone", "Um morador");
             translations.add("command.villagemod.autobuild.on", "%s agora escolhe e começa as obras sozinha.");
             translations.add("command.villagemod.autobuild.off", "%s não começa mais obras sozinha (as da fila continuam).");
             translations.add("command.villagemod.plan.disabled", "A construção automática está desligada nesta vila (/village autobuild true).");

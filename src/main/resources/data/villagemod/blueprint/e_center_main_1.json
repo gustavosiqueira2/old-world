@@ -1,0 +1,9 @@
+{
+  "structure": "villagemod:e_center_main_1",
+  "y_offset": -1,
+  "category": "center",
+  "level": 1,
+  "cost": {
+    "stone": 31
+  }
+}

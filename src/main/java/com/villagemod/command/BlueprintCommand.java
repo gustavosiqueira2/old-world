@@ -9,6 +9,7 @@ import com.villagemod.core.economy.ResourceType;
 import com.villagemod.core.village.BlockCoord;
 import com.villagemod.core.village.Village;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.villagemod.registry.ModBlocks;
 import com.villagemod.world.ConstructionPlans;
 import com.villagemod.world.VillagePlanner;
 import com.villagemod.world.VillageSavedData;
@@ -23,9 +24,13 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -97,9 +102,20 @@ public final class BlueprintCommand {
         source.sendSuccess(() -> Component.translatable("command.villagemod.blueprints.header", BlueprintLibrary.all().size()), false);
         for (Blueprint blueprint : BlueprintLibrary.all()) {
             source.sendSuccess(() -> Component.translatable("command.villagemod.blueprints.entry",
-                    Component.translatable(blueprint.nameKey()), blueprint.id(), blueprint.level(), costText(blueprint.cost())), false);
+                    Component.translatable(blueprint.nameKey()), blueprint.id(), blueprint.level(), costText(blueprint.cost()),
+                    frontText(source, blueprint)), false);
         }
         return BlueprintLibrary.all().size();
+    }
+
+    // "frente: x y z" (posição do Marcador de Frente, relativa ao canto da planta) ou "sem frente".
+    private static Component frontText(CommandSourceStack source, Blueprint blueprint) {
+        BlockPos entrance = ConstructionPlans.get(source.getServer(), blueprint.id())
+                .map(ConstructionPlans.Plan::entrance).orElse(null);
+        if (entrance == null) {
+            return Component.translatable("command.villagemod.blueprints.no_front");
+        }
+        return Component.translatable("command.villagemod.blueprints.front", entrance.getX(), entrance.getY(), entrance.getZ());
     }
 
     private static int build(CommandSourceStack source, Identifier blueprintId, BlockPos feet) {
@@ -122,11 +138,24 @@ public final class BlueprintCommand {
         BlockPos pos = feet.offset(0, blueprint.get().yOffset(), 0);
         // UPDATE_CLIENTS: avisa os jogadores dos blocos novos (sem isso, eles não apareciam na tela).
         // placeInWorld devolve false quando não colocou nada (estrutura vazia, por exemplo).
-        boolean placed = template.get().placeInWorld(level, pos, pos, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
+        // O Marcador de Frente é só para desenhar plantas: o BlockIgnoreProcessor pula ele (fica o que já
+        // estava no mundo naquele lugar), igual a obra, que também nunca coloca o marcador.
+        StructurePlaceSettings settings = new StructurePlaceSettings()
+                .addProcessor(new BlockIgnoreProcessor(List.of(ModBlocks.FRONT_MARKER)));
+        // O placeInWorld também coloca o AR da planta, o que cavaria o chão em volta do prédio. Por isso
+        // guardamos antes o terreno que a obra manteria (Plan.keepTerrain) e devolvemos depois.
+        Map<BlockPos, BlockState> terrain = new HashMap<>();
+        ConstructionPlans.get(level.getServer(), blueprint.get().id()).ifPresent(plan -> {
+            for (BlockPos relative : plan.keepTerrain()) {
+                terrain.put(pos.offset(relative), level.getBlockState(pos.offset(relative)));
+            }
+        });
+        boolean placed = template.get().placeInWorld(level, pos, pos, settings, level.getRandom(), Block.UPDATE_CLIENTS);
         if (!placed) {
             source.sendFailure(Component.translatable("command.villagemod.build.failed", blueprint.get().structure()));
             return 0;
         }
+        terrain.forEach((at, state) -> level.setBlock(at, state, Block.UPDATE_CLIENTS));
 
         var size = template.get().getSize();
         source.sendSuccess(() -> Component.translatable("command.villagemod.build.done",

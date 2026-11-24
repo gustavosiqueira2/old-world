@@ -17,9 +17,8 @@ public class ModBlockLootProvider extends FabricBlockLootSubProvider {
     public void generate() {
         // dropSelf: o bloco dropa ele mesmo. Vem com a condição "sobrevive à explosão",
         // igual aos blocos comuns do jogo.
-        dropSelf(ModBlocks.RUBY_BLOCK);
-        dropSelf(ModBlocks.RUBY_BRICKS);
         dropSelf(ModBlocks.VILLAGE_MARKER);
         dropSelf(ModBlocks.BREAD_OVEN);
+        dropSelf(ModBlocks.FRONT_MARKER);
     }
 }

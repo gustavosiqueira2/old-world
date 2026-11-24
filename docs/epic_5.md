@@ -65,11 +65,11 @@ Com estes valores, 1 fazendeiro e 1 padeiro alimentam 4 moradores. São só um p
 
 **Pronto quando:**
 
-- [ ] Uma receita de produção fica em `data/villagemod/production/<nome>.json`, com entradas, saídas e horas, e recarrega com `/reload`.
-- [ ] O progresso só anda com trabalhador no posto; com 2 trabalhadores, anda 2 vezes mais rápido.
-- [ ] Ao completar um ciclo, gasta as entradas e põe as saídas no baú da vila.
-- [ ] Sem entrada ou com o baú cheio, o local pausa e o painel mostra o motivo.
-- [ ] O progresso fica salvo: fechar e abrir o mundo não perde o ciclo em andamento.
+- [x] Uma receita de produção fica em `data/villagemod/production/<nome>.json`, com entradas, saídas e horas, e recarrega com `/reload`.
+- [x] O progresso só anda com trabalhador no posto; com 2 trabalhadores, anda 2 vezes mais rápido.
+- [x] Ao completar um ciclo, gasta as entradas e põe as saídas no baú da vila.
+- [x] Sem entrada ou com o baú cheio, o local pausa e o painel mostra o motivo.
+- [x] O progresso fica salvo: fechar e abrir o mundo não perde o ciclo em andamento.
 
 **Você aprende:** tempo do jogo como relógio, receitas em JSON, salvar progresso.
 
@@ -102,31 +102,21 @@ A pasta é `production/`, e não `recipe/`, porque `recipe/` é onde ficam as re
 
 **Você aprende:** planejar por necessidade, dependências entre receitas.
 
-## H5.6 Prioridades por morador (grade estilo Oxygen Not Included)
+## H5.6 Crescer só com comida garantida
 
-**História:** Como jogador, quero escolher o que cada morador prefere fazer, para controlar a vila sem mandar em cada um.
-
-**Pronto quando:**
-
-- [ ] Um painel mostra uma grade: moradores nas linhas, tipos de trabalho (construir, plantar, assar...) nas colunas.
-- [ ] Cada célula tem um nível: desligado, baixo, normal ou alto. Desligado impede o morador de pegar aquele trabalho (o gancho `canDo` que já existe).
-- [ ] O distribuidor olha primeiro a prioridade da tarefa e depois a prioridade pessoal para escolher quem vai.
-- [ ] A grade fica salva no morador.
-
-**Inspiração:** a tela de prioridades do Oxygen Not Included.
-
-Vale fazer quando a vila tiver 3 ou mais tipos de trabalho.
-
-## H5.7 Fome e crescimento
-
-**História:** Como jogador, quero que comer bem ou mal mude a vila, para as necessidades terem peso.
+**História:** Como jogador, quero que a vila só cresça quando tiver comida sobrando, para ela nunca chamar gente que vai passar fome.
 
 **Pronto quando:**
 
-- [ ] Morador com fome trabalha mais devagar (produção pela metade).
-- [ ] Depois de 3 dias seguidos sem comer, ele abandona a vila e o chat avisa.
-- [ ] Com comida em "ok" e uma cama livre por 1 dia inteiro, chega um morador novo.
+- [x] A vila calcula o **saldo de comida por dia**: o que os locais de trabalho produzem por dia menos o que os moradores comem (1 por morador).
+- [x] Casa nova **para crescer** só entra na fila quando o saldo cobre todas as camas dela. Exemplo: saldo de +2 pães por dia permite uma casa de até 2 camas.
+- [x] Sem sobra de comida, a vila não constrói casa para crescer. Ela continua construindo casa quando falta cama para quem já mora lá.
+- [x] Um morador novo só chega quando há cama livre **e** o saldo cobre mais uma pessoa.
+- [x] O painel Necessidades mostra o saldo e quantos moradores ainda cabem ("+2 pães por dia: cabem mais 2 moradores").
+- [x] Se mesmo assim faltar comida (o padeiro morreu, por exemplo), quem fica com fome trabalha mais devagar, e depois de 3 dias sem comer vai embora.
 
-**Você aprende:** consequências e o laço de crescimento da vila.
+**Você aprende:** calcular saldo por dia e usar esse saldo para decidir quando crescer.
 
-**Ordem sugerida:** H5.1 → H5.2 → H5.3 → H5.4 → H5.5 → H5.7. A H5.6 entra quando houver 3 ou mais tipos de trabalho.
+**Ordem sugerida:** H5.1 → H5.2 → H5.3 → H5.4 → H5.5 → H5.6.
+
+**Controle simples:** o jogador ajusta só a prioridade de cada local de trabalho (1 a 9) no painel Tarefas, nunca morador por morador. A vila decide sozinha quem ocupa cada vaga.

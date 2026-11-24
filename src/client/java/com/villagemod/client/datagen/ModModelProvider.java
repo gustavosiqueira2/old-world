@@ -20,9 +20,8 @@ public class ModModelProvider extends FabricModelProvider {
         // "Cubo trivial" = o mesmo desenho nos 6 lados (modelo cube_all).
         // A textura usada é textures/block/<nome do bloco>.png.
         // Isso também cria o item do bloco, então não precisa fazer nada em generateItemModels.
-        blocks.createTrivialCube(ModBlocks.RUBY_BLOCK);
-        blocks.createTrivialCube(ModBlocks.RUBY_BRICKS);
         blocks.createTrivialCube(ModBlocks.VILLAGE_MARKER);
+        blocks.createTrivialCube(ModBlocks.FRONT_MARKER);
         // Bloco com frente, igual à fornalha (modelo "orientable"): usa as texturas
         // bread_oven_front, bread_oven_side e bread_oven_top, e gira conforme o FACING.
         blocks.createHorizontallyRotatedBlock(ModBlocks.BREAD_OVEN, TexturedModel.ORIENTABLE_ONLY_TOP);

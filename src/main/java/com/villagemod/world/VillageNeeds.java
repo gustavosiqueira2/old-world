@@ -1,5 +1,8 @@
 package com.villagemod.world;
 
+import java.util.UUID;
+import net.minecraft.world.entity.Entity;
+import com.villagemod.content.entity.SettlerEntity;
 import com.villagemod.core.need.DailyMeal;
 import com.villagemod.core.need.NeedReport;
 import com.villagemod.core.need.NeedType;
@@ -128,6 +131,37 @@ public final class VillageNeeds {
         serveMeal(level, village, day);
     }
 
+    // Depois de quantos dias SEGUIDOS sem comer o morador vai embora (H5.6).
+    public static final int LEAVE_AFTER_HUNGRY_DAYS = 3;
+
+    // Quem passou LEAVE_AFTER_HUNGRY_DAYS dias sem comer vai embora da vila (e o chat avisa quem está perto).
+    private static void leaveIfStarving(ServerLevel level, Village village) {
+        VillageSavedData villages = VillageSavedData.get(level.getServer());
+        List<UUID> leaving = village.hungryDays().entrySet().stream()
+                .filter(entry -> entry.getValue() >= LEAVE_AFTER_HUNGRY_DAYS)
+                .map(Map.Entry::getKey)
+                .toList();
+        for (UUID resident : leaving) {
+            Entity entity = level.getEntity(resident);
+            // Sem a entidade carregada, ela descobre sozinha que saiu da vila (SettlerEntity.tick).
+            Component name = entity != null ? entity.getName() : Component.translatable("message.villagemod.someone");
+            villages.removeResident(resident);
+            if (entity instanceof SettlerEntity settler) {
+                settler.leaveForever();
+            }
+            sendNearby(level, village, Component.translatable("message.villagemod.settler_left_hungry",
+                    name, village.name(), LEAVE_AFTER_HUNGRY_DAYS));
+        }
+    }
+
+    // Manda a mensagem só para quem está PERTO da vila (dentro do raio + 64 blocos).
+    public static void sendNearby(ServerLevel level, Village village, Component message) {
+        double range = village.radius() + NEARBY_MESSAGE_RANGE;
+        level.players().stream()
+                .filter(player -> player.distanceToSqr(village.x() + 0.5, player.getY(), village.z() + 0.5) <= range * range)
+                .forEach(player -> player.sendSystemMessage(message));
+    }
+
     // Serve a refeição AGORA: conta a comida dos baús, decide quem come, tira os itens e
     // guarda quem ficou com fome.
     public static DailyMeal.Result serveMeal(ServerLevel level, Village village, long day) {
@@ -149,6 +183,7 @@ public final class VillageNeeds {
                     .filter(player -> player.distanceToSqr(village.x() + 0.5, player.getY(), village.z() + 0.5) <= range * range)
                     .forEach(player -> player.sendSystemMessage(message));
         }
+        leaveIfStarving(level, village); // depois do aviso de fome, para a conta "X de Y" ficar certa
         return result;
     }
 }
