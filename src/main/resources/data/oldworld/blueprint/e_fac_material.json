@@ -1,0 +1,16 @@
+{
+  "structure": "oldworld:e_fac_material",
+  "y_offset": -4,
+  "category": "work",
+  "level": 1,
+  "icon": "minecraft:iron_pickaxe",
+  "workplace": {
+    "workers": 2,
+    "workstation": "minecraft:chest",
+    "profession": "miner",
+    "tool": "minecraft:wooden_pickaxe",
+    "recipes": [
+      "oldworld:material"
+    ]
+  }
+}

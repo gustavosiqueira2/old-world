@@ -17,7 +17,7 @@ loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		"villagemod" {
+		"oldworld" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -35,7 +35,7 @@ fabricApi {
 	// do jogo sem precisar de alguém clicando (por exemplo: a casa foi mesmo construída?).
 	configureTests {
 		createSourceSet = true
-		modId = "villagemod-test"
+		modId = "oldworld-test"
 		enableGameTests = false        // testes de servidor: não usamos (precisariam aceitar o EULA)
 		enableClientGameTests = true
 		eula = false
@@ -47,7 +47,7 @@ fabricApi {
 // O nome vai para o jogo como propriedade do Java; cada teste confere com GameTests.shouldRun.
 tasks.named("runClientGameTest") {
 	if (project.hasProperty("tests")) {
-		jvmArgs "-Dvillagemod.tests=${project.property('tests')}"
+		jvmArgs "-Doldworld.tests=${project.property('tests')}"
 	}
 }
 

@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.oldworld.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BlockEntityRenderDistanceMixin",
+		"CameraMixin",
+		"EntityRenderDistanceMixin",
+		"FogMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

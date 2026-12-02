@@ -1,0 +1,22 @@
+{
+  "structure": "oldworld:e_fac_wheat_main",
+  "y_offset": -1,
+  "category": "work",
+  "level": 1,
+  "icon": "minecraft:wheat",
+  "modular": true,
+  "workplace": {
+    "workers": 2,
+    "workstation": "minecraft:composter",
+    "profession": "farmer",
+    "tool": "minecraft:wooden_hoe",
+    "recipes": [
+      "oldworld:wheat"
+    ]
+  },
+  "fields": {
+    "blueprint": "oldworld:e_fac_wheat_field",
+    "max": 20,
+    "icon": "minecraft:wheat"
+  }
+}

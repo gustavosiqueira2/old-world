@@ -1,0 +1,21 @@
+{
+  "structure": "oldworld:e_fac_bread",
+  "y_offset": -1,
+  "category": "work",
+  "level": 1,
+  "modular": true,
+  "cost": {
+    "wood": 24,
+    "stone": 160
+  },
+  "workplace": {
+    "workers": 1,
+    "workstation": "oldworld:bread_oven",
+    "profession": "baker",
+    "tool": "minecraft:bread",
+    "recipes": [
+      "oldworld:bread"
+    ]
+  },
+  "provides": "food"
+}

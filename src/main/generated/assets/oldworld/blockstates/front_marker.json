@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "oldworld:block/front_marker"
+    }
+  }
+}

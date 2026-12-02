@@ -1,21 +1,21 @@
 {
 	"schemaVersion": 1,
-	"id": "villagemod",
+	"id": "oldworld",
 	"version": "${version}",
-	"name": "Village Mod",
+	"name": "Old World",
 	"description": "Vilas de NPCs que crescem e constroem sozinhas.",
 	"authors": ["Gustavo"],
 	"license": "All-Rights-Reserved",
-	"icon": "assets/villagemod/icon.png",
+	"icon": "assets/oldworld/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["com.villagemod.VillageMod"],
-		"client": ["com.villagemod.client.VillageModClient"],
-		"fabric-datagen": ["com.villagemod.client.datagen.VillageModDataGenerator"]
+		"main": ["com.oldworld.OldWorld"],
+		"client": ["com.oldworld.client.OldWorldClient"],
+		"fabric-datagen": ["com.oldworld.client.datagen.OldWorldDataGenerator"]
 	},
 	"mixins": [
 		{
-			"config": "villagemod.client.mixins.json",
+			"config": "oldworld.client.mixins.json",
 			"environment": "client"
 		}
 	],

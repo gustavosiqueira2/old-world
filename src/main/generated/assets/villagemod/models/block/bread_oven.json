@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "villagemod:block/bread_oven_front",
-    "side": "villagemod:block/bread_oven_side",
-    "top": "villagemod:block/bread_oven_top"
-  }
-}

@@ -1,31 +1,42 @@
 {
 	"schemaVersion": 1,
-	"id": "villagemod-test",
+	"id": "oldworld-test",
 	"version": "1.0.0",
-	"name": "Village Mod (testes)",
-	"description": "Testes automáticos do Village Mod. Só roda com a task runClientGameTest.",
+	"name": "Old World (testes)",
+	"description": "Testes automáticos do Old World. Só roda com a task runClientGameTest.",
 	"environment": "*",
 	"entrypoints": {
 		"fabric-client-gametest": [
-			"com.villagemod.test.BlueprintClientGameTest",
-			"com.villagemod.test.ConstructionClientGameTest",
-			"com.villagemod.test.NeedsClientGameTest",
-			"com.villagemod.test.StarterChestClientGameTest",
-			"com.villagemod.test.BuilderClientGameTest",
-			"com.villagemod.test.WorkplaceClientGameTest",
-			"com.villagemod.test.PlannerClientGameTest",
-			"com.villagemod.test.GrowthClientGameTest",
-			"com.villagemod.test.HighlightClientGameTest",
-			"com.villagemod.test.SpeedProbeClientGameTest"
+			"com.oldworld.test.BlueprintClientGameTest",
+			"com.oldworld.test.ConstructionClientGameTest",
+			"com.oldworld.test.NeedsClientGameTest",
+			"com.oldworld.test.StarterChestClientGameTest",
+			"com.oldworld.test.BuilderClientGameTest",
+			"com.oldworld.test.WorkplaceClientGameTest",
+			"com.oldworld.test.PlannerClientGameTest",
+			"com.oldworld.test.WorkforceClientGameTest",
+			"com.oldworld.test.HighlightClientGameTest",
+			"com.oldworld.test.CatalogClientGameTest",
+			"com.oldworld.test.CameraClientGameTest",
+			"com.oldworld.test.SettingsClientGameTest",
+			"com.oldworld.test.PlacementClientGameTest",
+			"com.oldworld.test.ModularClientGameTest",
+			"com.oldworld.test.InstantBuildClientGameTest",
+			"com.oldworld.test.AreaPlacementClientGameTest",
+			"com.oldworld.test.RoadClientGameTest",
+			"com.oldworld.test.MineClientGameTest",
+			"com.oldworld.test.FarmClientGameTest",
+			"com.oldworld.test.PlayerOrderClientGameTest",
+			"com.oldworld.test.SpeedProbeClientGameTest"
 		]
 	},
 	"mixins": [
 		{
-			"config": "villagemod-test.mixins.json",
+			"config": "oldworld-test.mixins.json",
 			"environment": "client"
 		}
 	],
 	"depends": {
-		"villagemod": "*"
+		"oldworld": "*"
 	}
 }

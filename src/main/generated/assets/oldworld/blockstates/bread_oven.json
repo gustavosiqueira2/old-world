@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "oldworld:block/bread_oven",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "oldworld:block/bread_oven"
+    },
+    "facing=south": {
+      "model": "oldworld:block/bread_oven",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "oldworld:block/bread_oven",
+      "y": 270
+    }
+  }
+}

@@ -16,7 +16,7 @@ Baú da vila (consumo diário) ← produção por tempo (a cada X horas, Y itens
 - **Vaga nunca fica vazia por muito tempo.** Se o trabalhador morre, dorme ou é puxado para uma tarefa mais urgente, o distribuidor (`WorkScheduler`) põe outro na próxima rodada, em até 1 segundo. Ele já prefere manter quem estava na tarefa.
 - **Produção por tempo.** Cada receita diz: "a cada X horas, gasta A e produz B". O relógio só anda com alguém no posto. 1 hora do jogo = 1.000 ticks (50 segundos reais), e o dia de trabalho vai do amanhecer até a reunião (11 horas).
 - **Itens de verdade no baú.** O que é produzido vai direto para o baú da vila (sem ninguém carregar, por enquanto), e o que é gasto sai de lá. Assim, construção, produção e comida usam o mesmo estoque.
-- **Tudo é conta, nada é bloco.** Isso deixa pronto o épico 7: uma vila longe do jogador produz só calculando o tempo que passou.
+- **Tudo é conta, nada é bloco.** Isso deixa pronto o épico 8: uma vila longe do jogador produz só calculando o tempo que passou.
 
 ## Números para começar
 
@@ -49,7 +49,7 @@ Com estes valores, 1 fazendeiro e 1 padeiro alimentam 4 moradores. São só um p
 
 **Pronto quando:**
 
-- [ ] O JSON da planta ganha `"workplace": {"workers": 2, "production": "villagemod:bread"}`, e um bloco da planta (barril, mesa) marca o posto de trabalho.
+- [ ] O JSON da planta ganha `"workplace": {"workers": 2, "production": "oldworld:bread"}`, e um bloco da planta (barril, mesa) marca o posto de trabalho.
 - [ ] Cada prédio pronto com `workplace` vira uma tarefa `WORK` no quadro, com vagas = `workers` e prioridade 5, ajustável no painel Tarefas.
 - [ ] O morador escolhido anda até o posto e fica lá trabalhando, com o item do ofício na mão.
 - [ ] Se ele morre, dorme ou vai para uma tarefa mais urgente, outro morador assume a vaga em até 1 segundo.
@@ -65,7 +65,7 @@ Com estes valores, 1 fazendeiro e 1 padeiro alimentam 4 moradores. São só um p
 
 **Pronto quando:**
 
-- [x] Uma receita de produção fica em `data/villagemod/production/<nome>.json`, com entradas, saídas e horas, e recarrega com `/reload`.
+- [x] Uma receita de produção fica em `data/oldworld/production/<nome>.json`, com entradas, saídas e horas, e recarrega com `/reload`.
 - [x] O progresso só anda com trabalhador no posto; com 2 trabalhadores, anda 2 vezes mais rápido.
 - [x] Ao completar um ciclo, gasta as entradas e põe as saídas no baú da vila.
 - [x] Sem entrada ou com o baú cheio, o local pausa e o painel mostra o motivo.
