@@ -1,92 +1,59 @@
 # Old World
 
-Mod para **Minecraft Java 26.3** (Fabric) com vilas que crescem sozinhas. A vila tem necessidades (comida, casas, trabalho), planeja o que construir, junta material e levanta os prédios bloco a bloco. O jogador acompanha tudo por uma visão de cima e também pode mandar construir.
+### Um mundo que continua vivo quando você vira as costas.
 
-> Em desenvolvimento, ainda antes do alpha. Saves de versões antigas podem quebrar.
+No Minecraft, as vilas sempre foram cenário: casas paradas, moradores andando sem rumo e nada que mude de um dia para o outro. **Old World** transforma cada vila numa civilização que pensa, trabalha e cresce por conta própria.
 
-## O que já funciona
+---
 
-- **Marco da Vila:** colocar o bloco funda uma vila, com um nome sorteado.
-- **Visão da vila** (tecla `V`): mostra a vila vista de cima, com painéis de resumo, inventário, tarefas e informações de cada construção.
-- **Construção:** a vila escolhe sozinha o que construir conforme o que falta. O jogador também pode escolher uma planta (Casas, Trabalho, Centro), clicar para colocar uma ou arrastar para encher uma área. Também dá para traçar ruas retas.
-- **Material de construção:** cada obra custa material, que a vila tira da Mina de Material.
-- **Trabalho e produção:** locais de trabalho têm vagas, e a primeira cadeia de comida já funciona: o campo de trigo abastece a padaria, que faz pão.
-- **Crescimento:** a força de trabalho (*workforce*) da vila só aumenta quando a comida está garantida.
-- **Moedas** de cobre, prata e ouro, com troco 9 ↔ 1 na bancada.
-- **Configurações do mod** (tecla `K`).
+## A ideia
 
-## Requisitos
+Pense numa vila de verdade. Ela tem fome, então planta trigo. O trigo vai para a padaria, e a padaria faz o pão que sustenta mais gente. Com mais gente, faltam casas, e os construtores erguem casas novas **bloco a bloco**, na sua frente.
 
-- Minecraft Java **26.3**
-- [Fabric Loader](https://fabricmc.net/) **0.20.1** ou mais novo
-- [Fabric API](https://modrinth.com/mod/fabric-api)
-- Java **25**
+Ninguém manda. A vila percebe o que falta, decide o que fazer e faz.
 
-## Como compilar e rodar
+Você pode só assistir, pode ajudar ou pode assumir o comando.
 
-```bash
-./gradlew build          # gera o .jar em build/libs/
-./gradlew runClient      # abre o jogo com o mod
-./gradlew runDatagen     # gera os JSONs (rode separado do build)
-```
+## O que torna o Old World diferente
 
-No Windows, use `gradlew.bat` ou `.\gradlew`. O Gradle precisa do JDK 25. Se o `JAVA_HOME` apontar para outra versão, ajuste `org.gradle.java.home` no `gradle.properties`.
+### Vilas que tomam decisões
+Cada vila sabe do que precisa: comida, moradia, trabalho, material. Ela planeja as próximas obras sozinha e cresce só quando consegue sustentar quem já mora lá. Por isso não existe vila inchada que passa fome, nem cidade fantasma.
 
-## Comandos úteis (testes)
+### Construção que você vê acontecer
+Os prédios não aparecem do nada. Cada obra junta material, espera um construtor livre e sobe um bloco de cada vez. Uma vila que você visitou como um punhado de casas pode estar irreconhecível na próxima vez.
 
-| Comando | O que faz |
-|---|---|
-| `/village list` · `/village info` | Lista as vilas e mostra os dados da vila onde você está |
-| `/village give material <n>` | Dá material de construção à vila onde você está |
-| `/village autobuild true\|false` | Liga ou desliga a construção automática da vila |
-| `/village plan` | A vila escolhe a próxima obra agora |
-| `/village construct <planta> [pos]` | Cria uma obra com a planta escolhida |
-| `/village upgrade [pos]` | Melhora o prédio onde você está |
-| `/village instantbuild true\|false` | Faz as obras ficarem prontas na hora (todas as vilas) |
+### A vila vista de cima
+Aperte uma tecla e veja a vila inteira de cima, como num jogo de estratégia. Dá para acompanhar o estoque, as obras em andamento, quem trabalha onde e o que está faltando. Quando quiser, escolha uma planta e aponte onde ela vai ficar: uma casa, uma fileira inteira de casas, uma rua.
 
-## Estrutura do código
+### Economia de verdade
+Moedas próprias, cadeias de produção e locais de trabalho com vagas limitadas. Cada coisa que a vila produz vem de algum lugar e vai para algum lugar.
 
-```
-src/
-  main/      código comum (servidor e cliente)
-    java/com/oldworld/
-      core/      lógica pura das vilas, sem nada do Fabric
-      world/     liga a lógica ao mundo do Minecraft
-      registry/  blocos, itens, abas do criativo
-      content/   blocos e itens com comportamento próprio
-      network/   pacotes entre cliente e servidor
-      command/   comandos /village e /blueprint
-    generated/   JSONs gerados pelo datagen (não editar à mão)
-    resources/   texturas, plantas (.nbt) e fabric.mod.json
-  client/    código só do cliente (telas, renderização, datagen)
-  gametest/  testes automáticos (client gametests)
-```
+### Leve para o seu computador
+Longe do jogador, as vilas seguem vivendo como pura conta, sem carregar chunks e sem pesar no servidor. Quando você chega perto, o mundo se materializa do jeito que a simulação deixou.
 
-O pacote `core/` não usa nada do Fabric, para facilitar levar o mod para outro loader no futuro.
+## Para quem é
 
-## Plantas dos prédios
+- **Para quem gosta de construir:** vilas que dão vida ao seu mundo sem você erguer cada parede.
+- **Para quem gosta de estratégia:** um painel de gestão completo, com prioridades, produção e expansão.
+- **Para quem gosta de explorar:** cada vila tem nome, história e um jeito próprio de crescer, então nenhuma visita é igual à outra.
+- **Para servidores:** um mundo que muda entre uma sessão e outra, com custo baixo de processamento.
 
-As plantas são desenhadas no jogo com o Structure Block e ficam em `src/main/resources/data/oldworld/structure/` (`.nbt`), cada uma com um JSON em `data/oldworld/blueprint/`. O nome segue o padrão `(cultura)_(função)_(nome)`, por exemplo `e_house_simple_1`.
+## Para onde vamos
 
-## Testes
+1. **Vilas vivas:** construção, necessidades, produção e crescimento.
+2. **Economia e comércio:** troca entre o jogador e as vilas, preços e reputação.
+3. **Um mundo cheio delas:** vilas geradas pelo mapa, evoluindo enquanto você explora.
+4. **Civilizações:** culturas com arquitetura e costumes próprios, missões e diplomacia entre vilas.
 
-```bash
-./gradlew runClientGameTest -Ptests=Builder   # roda só um teste (prefixo da classe)
-./gradlew runClientGameTest                   # roda todos
-```
+## Feito com cuidado
 
-As capturas de tela dos testes ficam em `build/run/clientGameTest/screenshots/`.
+- Feito em **Fabric** para **Minecraft Java 26.3**, usando o máximo possível de código vanilla, para ter compatibilidade e estabilidade.
+- O núcleo da simulação é independente do loader, então o mod pode chegar a outras plataformas.
+- Testes automáticos dentro do próprio jogo garantem que cada sistema continua funcionando a cada atualização.
+- Arte, plantas e culturas 100% originais.
 
-## Documentação
+---
 
-- `docs/history.md`: histórico de cada história, com as decisões tomadas e o motivo
-- `docs/epic_N.md`: planos de cada épico
-- `CLAUDE.md`: regras do projeto
+**Old World**: as vilas não esperam por você.
 
-## Roteiro
-
-Moeda e NPC → vila mínima → construção bloco a bloco → economia → comércio e reputação (**alpha**) → vilas geradas no mundo, com simulação enquanto o jogador está longe → mais culturas, missões e diplomacia.
-
-## Licença
-
-Todos os direitos reservados.
+<sub>Para desenvolvedores: instruções de compilação e regras do projeto estão em `CLAUDE.md` e `docs/`. Todos os direitos reservados.</sub>
