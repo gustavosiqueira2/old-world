@@ -1,6 +1,7 @@
 {
-  "structure": "oldworld:e_strut_market",
+  "structure": "oldworld:egypt/e_strut_market",
   "y_offset": -1,
   "category": "strut",
-  "level": 1
+  "level": 1,
+  "reach": 40
 }

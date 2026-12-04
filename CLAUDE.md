@@ -15,7 +15,6 @@ O histórico completo (cada história, decisões do usuário, detalhes de implem
 - O `JAVA_HOME` do sistema é o JDK 17; o `gradle.properties` aponta `org.gradle.java.home` para o JDK 25.
 - O mod se chamava **Village Mod** (`villagemod`). Saves antigos funcionam pelo `registry/LegacyIds` (apelidos `villagemod:x` -> `oldworld:x`). Bloco ou item novo não precisa de nada lá.
 - O projeto NeoForge antigo em `../meumod` é só referência.
-- Source sets separados: `src/main` (comum), `src/client` (só cliente), `src/gametest` (testes).
 - `core/` é lógica pura, **sem nenhum import do Fabric** (facilita um port futuro). O código do loader fica em `world/`, `registry/`, `network/`, `content/`, `client/`.
 - Plano das histórias: https://claude.ai/artifact/CdaHT5SxM18Qti7EbyRw24 (o usuário cola a história). Os épicos ficam em `docs/epic_N.md`: leia o do épico antes de começar uma história dele.
 
@@ -37,11 +36,10 @@ O histórico completo (cada história, decisões do usuário, detalhes de implem
 
 ## Plantas (prédios)
 
-- O usuário desenha as plantas com Structure Block no mundo `run/saves/village_buildings_bps`. Elas são salvas em `generated/minecraft/structure(s)` e copiadas para `data/oldworld/structure/`. O JSON fica em `data/oldworld/blueprint/`.
-- Nome = `(cultura)_(função)_(nome)`. A função vem de `BuildingCategory.namePrefix`: `house`, `fac`, `center`, `strut`, `storage`.
-- O `y_offset` é decisão do usuário: não deduza pelo Marcador de Frente.
-- Renomear ou apagar uma planta exige uma linha em `BlueprintRenames` (migra os saves).
-- No 26.x a paleta do .nbt usa as chaves `id`/`properties` (minúsculas). Com `Name`/`Properties`, o jogo lê tudo como ar, sem erro.
+- Criar, copiar, nomear, agrupar ou renomear plantas: siga a skill `blueprints` (`.claude/skills/blueprints/SKILL.md`).
+- Para apontar para um prédio (local de trabalho, futura casa de NPC...), guarde o **número** `Building.id` (a obra tem o mesmo em `ConstructionSite.buildingId`). Nunca o objeto nem planta+canto: o pincel e a melhoria trocam a planta, o número fica.
+- Ruas são guardadas em TRECHOS (`RoadNetwork.normalize`, cortadas em todo encontro): uma rua arrastada pode virar vários trechos, então não conte ruas por arraste. Mude a lista só por `Village.addRoad`/`removeRoad`.
+- Trocar blocos de obra/limpeza: use `QuietBlocks` (sem avisar vizinhos). `setBlock`/`destroyBlock` normais fazem a outra metade de camas e portas cair no chão como item.
 
 ## Armadilhas do 26.3 / deste código
 
@@ -50,7 +48,7 @@ O histórico completo (cada história, decisões do usuário, detalhes de implem
 - GUI: `GuiGraphicsExtractor` (`text`, `centeredText`, `fill`, `outline`), `client.setScreenAndShow`, tela aberta = `client.gui.screen()`. Tipos de entidade vanilla em `EntityTypes`, teclas em `InputConstants` (não há `org.lwjgl.glfw`). `KeyMapping(nome, tecla, categoria)`: `InputConstants.Type.KEYSYM` não existe.
 - `RecipeProvider.buildRecipes()` é `public` (o Fabric alarga o acesso): sobrescrever como `protected` não compila.
 - A grama saiu da tag DIRT (use também `GRASS_BLOCKS`). `Items.WHITE_BED` não existe; tapete branco = `Blocks.CARPET.white()`.
-- O `VILLAGE_CODEC` usa dois grupos, porque o `RecordCodecBuilder` vai só até 16 campos: campo novo vai no 2º grupo, com `optionalFieldOf` para aceitar saves antigos.
+- O `VILLAGE_CODEC` usa dois grupos, porque o `RecordCodecBuilder` vai só até 16 campos: campo novo vai no 2º grupo, com `optionalFieldOf` para aceitar saves antigos. O `BlueprintLoader` também tem dois grupos: campo novo de planta vai no 2º (`ExtraJson`).
 - PowerShell: não use nomes de função curtos como `R`, `C`, `P` (apelidos de comandos ganham da função).
 - Edição por script: heredoc do bash com `'''` às vezes não fecha. Escreva o script com a ferramenta Write no scratchpad e rode com Python.
 

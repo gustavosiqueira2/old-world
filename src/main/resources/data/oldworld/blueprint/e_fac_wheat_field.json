@@ -1,5 +1,5 @@
 {
-  "structure": "oldworld:e_fac_wheat_field",
+  "structure": "oldworld:egypt/e_fac_wheat_field",
   "y_offset": -1,
   "category": "work",
   "level": 1,

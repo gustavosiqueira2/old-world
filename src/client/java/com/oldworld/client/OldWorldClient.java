@@ -19,6 +19,12 @@ import com.oldworld.client.view.VillageRangeRenderer;
 import com.oldworld.network.VillageTasksPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.api.ClientModInitializer;
+import com.oldworld.client.dialogue.DialogueScreen;
+import com.oldworld.client.render.NpcRenderer;
+import com.oldworld.network.OpenDialoguePayload;
+import com.oldworld.registry.ModEntities;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 
 // Código que só roda no cliente (o jogo com tela), nunca no servidor dedicado.
 // Aqui vão entrar telas (GUI), renderizadores de entidade e outras coisas visuais.
@@ -27,6 +33,13 @@ import net.fabricmc.api.ClientModInitializer;
 public class OldWorldClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // NPC: primeiro o formato 3D (camada de modelo), depois quem desenha (renderizador).
+        ModelLayerRegistry.registerModelLayer(NpcRenderer.LAYER, NpcRenderer::createLayer);
+        EntityRendererRegistry.register(ModEntities.NPC, NpcRenderer::new);
+        // Conversa: o servidor manda o pacote quando o jogador clica com o direito num NPC.
+        ClientPlayNetworking.registerGlobalReceiver(OpenDialoguePayload.TYPE,
+                (payload, context) -> context.client().setScreenAndShow(new DialogueScreen(payload)));
+
         // Atalhos de teclado (V: abrir o painel da vila onde o jogador está).
         ModKeyMappings.initialize();
         com.oldworld.client.settings.ModSettingsScreen.initialize(); // tela de configurações (tecla K)

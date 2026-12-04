@@ -16,8 +16,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 
 // TESTE AUTOMÁTICO (construção com workforce): funda uma vila pelo marco (10 de workforce e o kit do campo,
-// da padaria, da praça e da mina) e espera QUATRO prédios ficarem prontos sozinhos (SiteBuilder). A mina não cabe
-// no mundo plano do teste; o 4º costuma ser uma 2ª padaria (comida faltando e a 1ª padaria cheia).
+// da padaria e da mina) e espera TRÊS prédios NOVOS ficarem prontos sozinhos (SiteBuilder); o centro e as 2 casas
+// da vila inicial (StarterVillage) já nascem prontos e não contam. A mina não cabe
+// no mundo plano do teste; o 3º (pago com o material dela) costuma ser uma 2ª padaria (comida faltando e a 1ª cheia).
 // Confere: ficam prontas e o chão em volta não foi cavado. Mostra quantos ticks de jogo levou.
 // Rode só ele: .\gradlew runClientGameTest -Ptests=Builder
 public class BuilderClientGameTest implements FabricClientGameTest {
@@ -34,7 +35,8 @@ public class BuilderClientGameTest implements FabricClientGameTest {
             world.getConnection().waitForChunksRender();
             world.getServer().runCommand(GameTests.SPEED);
             world.getServer().runCommand("time set 1000"); // de dia: os moradores trabalham
-            long startTick = world.getServer().computeOnServer(server -> {
+            // {tick do começo, prédios que a vila já tem ao nascer (o centro e as 2 casas da vila inicial)}
+            long[] start = world.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
                 BlockPos pos = new BlockPos(0, level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0), 0);
                 BlockState state = ModBlocks.VILLAGE_MARKER.defaultBlockState();
@@ -42,10 +44,11 @@ public class BuilderClientGameTest implements FabricClientGameTest {
                 ModBlocks.VILLAGE_MARKER.setPlacedBy(level, pos, state, server.getPlayerList().getPlayers().get(0),
                         ItemStack.EMPTY);
                 GameTests.autoBuildFounding(server); // a vila nasce sem construir sozinha: liga e planeja a fundação
-                return level.getGameTime();
+                return new long[]{level.getGameTime(), village(server).buildings().size()};
             });
-
-            world.getServer().waitFor(server -> village(server).buildings().size() >= 4, TIMEOUT);
+            long startTick = start[0];
+            // TRÊS prédios novos, construídos pelo workforce (os da vila inicial já nascem prontos e não contam).
+            world.getServer().waitFor(server -> village(server).buildings().size() >= start[1] + 3, TIMEOUT);
 
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
@@ -54,7 +57,7 @@ public class BuilderClientGameTest implements FabricClientGameTest {
                         + " game ticks | buildings: " + village.buildings().stream().map(Building::blueprintId).toList());
                 // O chão em volta do prédio (onde a planta tem ar na camada do chão) não pode ter sido cavado.
                 for (Building building : village.buildings()) {
-                    ConstructionPlans.Plan plan = ConstructionPlans.get(server, building.blueprintId()).orElseThrow();
+                    ConstructionPlans.Plan plan = ConstructionPlans.get(server, building.blueprintId(), building.rotation()).orElseThrow();
                     BlockPos origin = new BlockPos(building.origin().x(), building.origin().y(), building.origin().z());
                     long dug = plan.keepTerrain().stream().filter(r -> level.getBlockState(origin.offset(r)).isAir()).count();
                     System.out.println("[oldworld-test] builder: " + building.blueprintId() + " kept terrain "

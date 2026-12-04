@@ -3,6 +3,8 @@ package com.oldworld.world;
 import com.oldworld.core.village.Village;
 import com.oldworld.core.village.VillageChest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
@@ -10,11 +12,14 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-// Mexe nos baús DE VERDADE da vila (os itens reais, não a cópia do VillageChestScanner).
-// Só funciona com baús de chunks carregados: o construtor está perto, então eles estão.
+// Mexe nos ITENS da vila: o ESTOQUE EM MEMÓRIA (Village.storage, sem baú no mundo) e os baús DE VERDADE que o
+// jogador marcou (os itens reais, não a cópia do VillageChestScanner; só baús de chunks carregados).
+// Regra: a produção GUARDA sempre no estoque em memória; contar e tirar olham o estoque primeiro e depois os
+// baús (assim o jogador ainda pode dar comida à vila pondo num baú marcado).
 public final class VillageChests {
     private VillageChests() {
     }
@@ -69,6 +74,12 @@ public final class VillageChests {
     // (ex.: todas as comidas, de qualquer tipo).
     public static int count(ServerLevel level, Village village, Predicate<ItemStack> matches) {
         int total = 0;
+        for (Map.Entry<String, Integer> entry : village.storage().entrySet()) {
+            Item item = itemOf(entry.getKey());
+            if (item != null && matches.test(new ItemStack(item))) {
+                total += entry.getValue();
+            }
+        }
         for (VillageChest chest : village.chests()) {
             LoadedChest loaded = load(level, chest);
             if (loaded == null) {
@@ -88,6 +99,17 @@ public final class VillageChests {
     // (na ordem dos baús e dos slots). Devolve quantos tirou.
     public static int takeMatching(ServerLevel level, Village village, Predicate<ItemStack> matches, int amount) {
         int taken = 0;
+        // 1) Do estoque em memória (cópia da lista: tirar muda o mapa).
+        VillageSavedData villages = VillageSavedData.get(level.getServer());
+        for (Map.Entry<String, Integer> entry : List.copyOf(village.storage().entrySet())) {
+            Item item = itemOf(entry.getKey());
+            if (taken < amount && item != null && matches.test(new ItemStack(item))) {
+                int n = Math.min(entry.getValue(), amount - taken);
+                villages.changeStorage(village, entry.getKey(), -n);
+                taken += n;
+            }
+        }
+        // 2) Dos baús marcados.
         for (VillageChest chest : village.chests()) {
             LoadedChest loaded = load(level, chest);
             if (loaded == null) {
@@ -129,20 +151,13 @@ public final class VillageChests {
         return taken;
     }
 
-    // Guarda até "amount" unidades de "item" nos baús carregados da vila, um baú depois do outro
-    // (usado pela produção dos locais de trabalho, H5.2). Devolve quantas guardou (menos = baús cheios).
+    // Guarda "amount" unidades de "item" no ESTOQUE EM MEMÓRIA da vila (usado pela produção dos locais de
+    // trabalho, H5.2). Não tem limite de espaço aqui: quem limita é o estoque da vila (VillageStock, armazéns).
+    // Devolve quantas guardou (todas).
     public static int putInVillage(ServerLevel level, Village village, Item item, int amount) {
-        int stored = 0;
-        for (VillageChest chest : village.chests()) {
-            if (stored >= amount) {
-                break;
-            }
-            LoadedChest loaded = load(level, chest);
-            if (loaded != null) {
-                stored += put(loaded.container(), item, amount - stored);
-            }
-        }
-        return stored;
+        VillageSavedData.get(level.getServer()).changeStorage(village, BuiltInRegistries.ITEM.getKey(item).toString(),
+                amount);
+        return amount;
     }
 
     // Guarda até "amount" unidades de "item" no baú (completa pilhas iguais, depois usa espaços vazios).
@@ -185,26 +200,17 @@ public final class VillageChests {
         return total;
     }
 
-    // Quantas unidades de "item" ainda cabem nos baús carregados da vila (pilhas iguais incompletas
-    // + espaços vazios). Usado pela produção (H5.3) antes de completar um ciclo.
+    // Quantas unidades de "item" ainda cabem na vila. A produção guarda no estoque em memória, que não enche
+    // (o limite é o do VillageStock, conferido antes): sempre cabe.
     public static int roomFor(ServerLevel level, Village village, Item item) {
-        int room = 0;
-        int maxStack = new ItemStack(item).getMaxStackSize();
-        for (VillageChest chest : village.chests()) {
-            LoadedChest loaded = load(level, chest);
-            if (loaded == null) {
-                continue;
-            }
-            for (int slot = 0; slot < loaded.container().getContainerSize(); slot++) {
-                ItemStack stack = loaded.container().getItem(slot);
-                if (stack.isEmpty()) {
-                    room += maxStack;
-                } else if (stack.is(item)) {
-                    room += Math.max(0, stack.getMaxStackSize() - stack.getCount());
-                }
-            }
-        }
-        return room;
+        return Integer.MAX_VALUE;
+    }
+
+    // O item de um id ("minecraft:bread"); null se não existe (item de um mod que saiu).
+    @Nullable
+    private static Item itemOf(String id) {
+        Identifier key = Identifier.tryParse(id);
+        return key == null ? null : BuiltInRegistries.ITEM.getOptional(key).orElse(null);
     }
 
     private static boolean hasSpace(Container container) {

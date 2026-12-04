@@ -122,7 +122,7 @@ public final class RoadMode {
             return;
         }
         BlockPos pos = hit.getBlockPos();
-        overBuilding = BuildingHighlight.shapes().stream().anyMatch(shape -> pos.getX() >= shape.x()
+        overBuilding = BuildingHighlight.shapes().stream().anyMatch(shape -> !shape.road() && pos.getX() >= shape.x()
                 && pos.getX() < shape.x() + shape.sizeX() && pos.getZ() >= shape.z() && pos.getZ() < shape.z() + shape.sizeZ());
         if (pos.getX() != hoverX || pos.getZ() != hoverZ) {
             hoverX = pos.getX();

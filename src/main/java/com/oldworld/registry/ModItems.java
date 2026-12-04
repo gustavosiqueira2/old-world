@@ -2,6 +2,7 @@ package com.oldworld.registry;
 
 import com.oldworld.content.item.ChestMarkerItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
 
 // Todos os itens do mod (que não são blocos) ficam listados aqui.
 // Os itens dos blocos são criados automaticamente pelo ModRegistry.registerBlock.
@@ -18,6 +19,11 @@ public final class ModItems {
     // Item de teste: marca baús como "baú da vila" (H3.3).
     public static final Item CHEST_MARKER = ModRegistry.registerItem("chest_marker",
             new Item.Properties().stacksTo(1), ChestMarkerItem::new);
+
+    // Ovo do NPC. spawnEgg(...) diz qual entidade o ovo cria;
+    // SpawnEggItem::new é a classe de item do jogo que sabe "chocar" a entidade ao ser usada.
+    public static final Item NPC_SPAWN_EGG = ModRegistry.registerItem("npc_spawn_egg",
+            new Item.Properties().spawnEgg(ModEntities.NPC), SpawnEggItem::new);
 
     // Mesmo truque do ModBlocks: chamar este método faz a classe carregar e registrar os itens.
     public static void initialize() {

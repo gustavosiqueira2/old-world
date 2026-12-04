@@ -1,18 +1,23 @@
 package com.oldworld.test;
 
 import com.oldworld.client.view.IsometricViewScreen;
+import com.oldworld.client.view.ReachMarkers;
 import com.oldworld.core.construction.Building;
 import com.oldworld.core.construction.ConstructionSite;
 import com.oldworld.core.village.Village;
+import com.oldworld.network.BuildingReachPayload;
 import com.oldworld.network.OpenVillageViewPayload;
 import com.oldworld.world.FoodBalance;
 import com.oldworld.world.VillageSavedData;
+import com.oldworld.world.VillageWork;
 import com.oldworld.world.Workplaces;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.List;
 
 // TESTE AUTOMÁTICO (workforce): a mão de obra da vila é um NÚMERO, calculado e salvo no servidor
 // (não há mais entidades de morador). Confere:
@@ -21,11 +26,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 //  3) saldo de comida: o que os locais fazem por dia menos 1 por ponto de workforce;
 //  4) com a vila com fome, a produção anda na metade da velocidade;
 //  5) uma obra recebe 1 de workforce e anda SOZINHA (SiteBuilder); a casa pronta dá +2 de workforce;
-//  6) print do painel da vila (workforce no lugar dos adultos) com o painel de tarefas.
+//  6) quem está SEM o workforce que precisa (VillageWork.understaffed): o campo com 1 de 2 vagas; e o
+//     workforce USADO (o painel mostra livre/total);
+//  7) print do painel da vila com o painel de tarefas e o selo vermelho de "parado" em cima do campo.
 // Rode só ele: .\gradlew runClientGameTest -Ptests=Workforce
 public class WorkforceClientGameTest implements FabricClientGameTest {
 
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    private static final String HOUSE = "oldworld:e_house_1";
     private static final String BAKERY = "oldworld:e_fac_bread";
     private static final String FIELD = "oldworld:e_fac_wheat_main";
     // Limite de espera da casa (ticks de jogo), com folga.
@@ -93,6 +100,14 @@ public class WorkforceClientGameTest implements FabricClientGameTest {
                 villages.setWorkProgress(village, bakery, 0);
                 System.out.println("[oldworld-test] bakery progress in 20 ticks: fed " + fed + ", hungry " + hungry);
                 check(fed == 20 && hungry == 10, "hungry should work at half speed, got " + fed + " / " + hungry);
+
+                // 6) O workforce GASTO e quem está com falta: o campo tem 2 vagas e só 1 de workforce.
+                List<BuildingReachPayload.Target> missing = VillageWork.understaffed(server, village);
+                System.out.println("[oldworld-test] used workforce " + village.usedWorkforce() + " of "
+                        + village.workforce() + ", understaffed " + missing);
+                check(village.usedWorkforce() == 2, "both workforce should be working, got " + village.usedWorkforce());
+                check(missing.equals(List.of(new BuildingReachPayload.Target(building(village, FIELD).id(), false))),
+                        "only the field (1 of 2) should be understaffed, got " + missing);
             });
 
             // 5) Uma casa: obra com material, 1 de workforce nela, anda sozinha e dá +2 quando fica pronta.
@@ -119,13 +134,17 @@ public class WorkforceClientGameTest implements FabricClientGameTest {
                 check(village.buildings().stream().anyMatch(b -> b.blueprintId().equals(HOUSE)), "the house should be built");
             });
 
-            // 6) Print: painel da vila (workforce 4 no lugar dos adultos) e o painel de tarefas.
+            // 7) Print: painel da vila e o de tarefas. Tira o workforce do marco (sobra o 2 da casa) para o
+            // campo ficar de novo com 1 de 2 e ganhar o selo vermelho de "parado".
+            world.getServer().runOnServer(server -> VillageSavedData.get(server).setBaseWorkforce(village(server, villageId), 0));
+            world.getServer().runCommand("time set 1000"); // de dia: à noite ninguém trabalha e não há selo
             world.getConnection().waitForChunksRender();
             OpenVillageViewPayload view = new OpenVillageViewPayload(villageId, "Forca", 0, y, 0, 32);
             context.setScreen(() -> new IsometricViewScreen(view));
             context.waitTicks(5);
             context.runOnClient(client -> ((IsometricViewScreen) client.gui.screen()).toggleTasks());
             context.waitTicks(60);
+            context.waitFor(client -> ReachMarkers.lastStoppedDrawn() == 1, 200);
             context.takeScreenshot("workforce_panels");
             context.setScreen(() -> null);
             context.waitTicks(5);

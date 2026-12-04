@@ -5,8 +5,11 @@ import com.oldworld.core.construction.ConstructionSite;
 import com.oldworld.core.construction.Blueprint;
 import com.oldworld.core.construction.BlueprintLibrary;
 import com.oldworld.core.construction.Building;
+import com.oldworld.core.construction.BuildingCategory;
 import com.oldworld.core.construction.Workplace;
+import com.oldworld.core.economy.ProductionLibrary;
 import com.oldworld.core.economy.ProductionRecipe;
+import com.oldworld.core.economy.VillageStock;
 import com.oldworld.core.village.Village;
 import com.oldworld.core.work.WorkplaceState;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,10 +19,12 @@ import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // Os LOCAIS DE TRABALHO da vila no mundo (H5.2): a PRODUÇÃO. A cada segundo, cada ponto de
 // WORKFORCE que o distribuidor pôs no local adianta o relógio dele; quando completa, o item produzido
@@ -38,6 +43,9 @@ public final class Workplaces {
     public static void tick(ServerLevel level, Village village, int ticks) {
         VillageSavedData villages = VillageSavedData.get(level.getServer());
         boolean producedSomething = false;
+        // ESTOQUE da vila (VillageStock): quanto já tem e quanto cabe. Anda junto com a produção deste segundo.
+        int stock = stockUsed(level, village);
+        int capacity = stockCapacity(village);
         // Primeiro os locais que produzem do nada (campo), depois os que gastam insumos (padaria):
         // assim o trigo que acabou de sair já serve para o pão no mesmo segundo.
         List<Building> ordered = new ArrayList<>(village.buildings());
@@ -78,6 +86,14 @@ public final class Workplaces {
                     progress = recipe.workTicks();
                     break;
                 }
+                int added = total(recipe.outputs()) - total(recipe.inputs());
+                if (!VillageStock.fits(stock, capacity, added)) {
+                    // ESTOQUE cheio: o local PAUSA com o ciclo pronto, esperando a vila gastar ou construir
+                    // um armazém. O workforce continua aqui (não é liberado, pedido do usuário).
+                    state.setStatus("stock_full");
+                    progress = recipe.workTicks();
+                    break;
+                }
                 if (!fits(level, village, recipe.outputs())) {
                     // Baús cheios: o local PAUSA com o ciclo pronto, esperando espaço.
                     state.setStatus("full");
@@ -86,6 +102,7 @@ public final class Workplaces {
                 }
                 takeInputs(level, village, recipe.inputs());
                 storeOutputs(level, village, recipe.outputs());
+                stock += added;
                 progress -= recipe.workTicks();
                 producedSomething = true;
             }
@@ -94,6 +111,33 @@ public final class Workplaces {
         if (producedSomething) {
             VillageChestScanner.scan(level.getServer(), village); // atualiza a cópia dos baús (painéis)
         }
+    }
+
+    // Quanto CABE no estoque da vila: a base + cada armazém PRONTO (obra de armazém ainda não conta).
+    public static int stockCapacity(Village village) {
+        int storages = (int) village.buildings().stream()
+                .filter(building -> BlueprintLibrary.get(building.blueprintId())
+                        .map(blueprint -> blueprint.category() == BuildingCategory.STORAGE).orElse(false))
+                .count();
+        return VillageStock.capacity(storages);
+    }
+
+    // Quanto o estoque da vila tem agora: o material de construção + os itens que alguma receita produz
+    // (trigo, pão...) guardados nos baús da vila. Outras coisas nos baús (as do jogador) não contam.
+    public static int stockUsed(ServerLevel level, Village village) {
+        Set<Item> produced = new HashSet<>();
+        for (ProductionRecipe recipe : ProductionLibrary.all()) {
+            for (String id : recipe.outputs().keySet()) {
+                BuiltInRegistries.ITEM.getOptional(Identifier.parse(id)).ifPresent(produced::add);
+            }
+        }
+        int items = produced.isEmpty() ? 0 : VillageChests.count(level, village, stack -> produced.contains(stack.getItem()));
+        return village.material() + items;
+    }
+
+    // Soma das quantidades de uma lista de itens ({itemId: quantidade}).
+    private static int total(Map<String, Integer> items) {
+        return items.values().stream().mapToInt(Integer::intValue).sum();
     }
 
     // A receita que o local está fazendo agora: a PRIMEIRA da lista que tem todos os insumos nos baús;

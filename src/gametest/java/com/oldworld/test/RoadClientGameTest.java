@@ -39,7 +39,8 @@ import java.util.List;
 public class RoadClientGameTest implements FabricClientGameTest {
 
     private static final String BAKERY = "oldworld:e_fac_bread";
-    private static final String MODULAR = "oldworld:e_house_modular_tst";
+    // Uma variação da casa (para o tamanho do lote; todas são 9x9).
+    private static final String MODULAR = "oldworld:e_house_1";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -61,7 +62,6 @@ public class RoadClientGameTest implements FabricClientGameTest {
             });
 
             // 1) Rua de (-25, 20) até (25, 22): andou mais em X, então fica reta em z = 20, largura 3 (z 19 a 21).
-            //    (Longe da praça do marco, que fica livre e cortaria a fila de casas.)
             context.runOnClient(client -> ClientPlayNetworking.send(new PlaceRoadPayload(villageId, -25, 20, 25, 22, true)));
             world.getServer().waitFor(server -> village(server, villageId).roads().size() == 1, 100);
             world.getServer().runOnServer(server -> {
@@ -111,7 +111,7 @@ public class RoadClientGameTest implements FabricClientGameTest {
             int endX = 15 - size[0] / 2;
             int cornerZ = 13 - size[1] / 2;
             context.runOnClient(client -> ClientPlayNetworking.send(
-                    new CheckPlacementPayload(villageId, MODULAR, startX, cornerZ, endX, cornerZ, true)));
+                    new CheckPlacementPayload(villageId, "oldworld:e_house", startX, cornerZ, endX, cornerZ, true)));
             world.getServer().waitFor(server -> village(server, villageId).sites().size() >= 2, 100);
             context.waitTicks(5);
             List<ConstructionSite> houses = world.getServer().computeOnServer(server -> village(server, villageId).sites()
@@ -171,8 +171,13 @@ public class RoadClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> {
                 List<Road> roads = village(server, villageId).roads();
                 System.out.println("[oldworld-test] roads after surround: " + roads.size() + " " + roads);
-                check(roads.stream().anyMatch(r -> r.alongX() && r.maxZ() == 10 && r.minX() <= -22 && r.maxX() >= 20),
-                        "a road should run along the north side of the whole block");
+                // As ruas são guardadas em TRECHOS (cortadas onde outra rua encosta): o lado norte pode ser vários
+                // trechos seguidos; juntos, eles vão de uma ponta do bloco à outra.
+                int northMin = roads.stream().filter(r -> r.alongX() && r.maxZ() == 10).mapToInt(Road::minX).min()
+                        .orElse(Integer.MAX_VALUE);
+                int northMax = roads.stream().filter(r -> r.alongX() && r.maxZ() == 10).mapToInt(Road::maxX).max()
+                        .orElse(Integer.MIN_VALUE);
+                check(northMin <= -22 && northMax >= 20, "a road should run along the north side of the whole block");
                 check(roads.stream().anyMatch(r -> !r.alongX() && r.maxX() == -19), "a road should run along the west side");
                 // A borda leste do bloco: a última construção colada na fila (a padaria do planejador, modular, pode ter
                 // encostado nas casas e entrado no bloco).
@@ -187,20 +192,26 @@ public class RoadClientGameTest implements FabricClientGameTest {
             context.setScreen(() -> new IsometricViewScreen(view));
             context.waitTicks(20);
             context.runOnClient(client -> RoadMode.toggle(villageId));
+            // Quantas ruas antes (o passo 5, cercar, já criou várias).
+            List<Road> roadsBeforeDrag = world.getServer().computeOnServer(server ->
+                    List.copyOf(village(server, villageId).roads()));
             int[] window = context.computeOnClient(client ->
                     new int[]{client.getWindow().getWidth(), client.getWindow().getHeight()});
-            context.getInput().setCursorPos(window[0] * 0.35, window[1] * 0.45);
+            // Em cima do chão, na parte de baixo da tela (a câmera da visão mudou: o ponto antigo, 0.35 x 0.45,
+            // caía no céu e a rua saía comprida até fora da área carregada).
+            context.getInput().setCursorPos(window[0] * 0.45, window[1] * 0.62);
             context.waitTicks(5);
             context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(3);
-            context.getInput().setCursorPos(window[0] * 0.55, window[1] * 0.75);
+            context.getInput().setCursorPos(window[0] * 0.33, window[1] * 0.74);
             context.waitFor(client -> RoadMode.preview() != null && RoadMode.preview().length() > 3, 100);
             System.out.println("[oldworld-test] dragging a road: " + context.computeOnClient(client -> RoadMode.preview()));
             context.takeScreenshot("road_drag");
             boolean okToPlace = context.computeOnClient(client -> RoadMode.preview().ok());
             context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
             if (okToPlace) {
-                world.getServer().waitFor(server -> village(server, villageId).roads().size() == 2, 100);
+                // A rede muda (a rua nova pode cortar ou ser cortada por outras, então não dá para contar +1).
+                world.getServer().waitFor(server -> !village(server, villageId).roads().equals(roadsBeforeDrag), 100);
             }
             context.runOnClient(client -> RoadMode.stop());
             context.getInput().setCursorPos(2, 2);

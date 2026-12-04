@@ -14,8 +14,13 @@ import java.util.List;
 // pacote já é pedido a cada segundo, então não precisa de um pacote só para elas.
 // villageId = -1 quando o cliente pediu "a vila onde estou" e o jogador não está em nenhuma.
 // material = o material de construção da vila (número abstrato), mostrado no painel da vila.
+// happiness = a FELICIDADE da vila (VillageBuffs: +1 por casa com o buff do bar, sem repetir), também no painel.
+// usedWorkforce = quanto do workforce está trabalhando agora (o painel mostra o LIVRE = workforce - usado).
+// understaffed = as construções com MENOS workforce do que precisam agora (local de trabalho com vaga
+//                vazia, obra sem construtor): a visão desenha o selo vermelho de "parado" em cima delas.
 public record VillageSummaryPayload(int villageId, String villageName, int workforce, List<NeedInfo> needs,
-                                    int material)
+                                    int material, int happiness, int usedWorkforce,
+                                    List<BuildingReachPayload.Target> understaffed)
         implements CustomPacketPayload {
 
     // Uma necessidade: o id ("food"), quanto tem no estoque e quanto a vila gasta por dia.
@@ -42,10 +47,13 @@ public record VillageSummaryPayload(int villageId, String villageName, int workf
             ByteBufCodecs.VAR_INT, VillageSummaryPayload::workforce,
             NeedInfo.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageSummaryPayload::needs,
             ByteBufCodecs.VAR_INT, VillageSummaryPayload::material,
+            ByteBufCodecs.VAR_INT, VillageSummaryPayload::happiness,
+            ByteBufCodecs.VAR_INT, VillageSummaryPayload::usedWorkforce,
+            BuildingReachPayload.Target.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageSummaryPayload::understaffed,
             VillageSummaryPayload::new);
 
     public static VillageSummaryPayload none() {
-        return new VillageSummaryPayload(-1, "", 0, List.of(), 0);
+        return new VillageSummaryPayload(-1, "", 0, List.of(), 0, 0, 0, List.of());
     }
 
     @Override

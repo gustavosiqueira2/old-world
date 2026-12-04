@@ -68,12 +68,16 @@ public class VillageSavedData extends SavedData {
             Codec.INT.listOf().optionalFieldOf("upgrade_of").forGetter(site -> java.util.Optional.ofNullable(site.upgradeOf())
                     .map(c -> List.of(c.x(), c.y(), c.z()))),
             // Campo de uma fazenda: o canto da fazenda (casa principal) a que ele pertence.
-            Codec.INT.listOf().optionalFieldOf("linked_to").forGetter(site -> coordList(site.linkedTo()))
-    ).apply(instance, (blueprint, x, y, z, progress, priority, started, reason, rotation, upgradeOf, linkedTo) -> {
+            Codec.INT.listOf().optionalFieldOf("linked_to").forGetter(site -> coordList(site.linkedTo())),
+            // O número do prédio que a obra vai virar (saves antigos: 0, a vila dá um ao carregar).
+            Codec.INT.optionalFieldOf("building_id", 0).forGetter(ConstructionSite::buildingId)
+    ).apply(instance, (blueprint, x, y, z, progress, priority, started, reason, rotation, upgradeOf, linkedTo,
+                       buildingId) -> {
         // BlueprintRenames.current: save antigo com nome velho de planta já carrega com o nome novo (H6.1).
         ConstructionSite site = new ConstructionSite(BlueprintRenames.current(blueprint), new BlockCoord(x, y, z), progress,
                 priority, started, reason, rotation, coord(upgradeOf));
         site.setLinkedTo(coord(linkedTo));
+        site.setBuildingId(buildingId);
         return site;
     }));
 
@@ -94,9 +98,11 @@ public class VillageSavedData extends SavedData {
             Codec.INT.fieldOf("y").forGetter(building -> building.origin().y()),
             Codec.INT.fieldOf("z").forGetter(building -> building.origin().z()),
             Codec.INT.optionalFieldOf("rotation", 0).forGetter(Building::rotation),
-            Codec.INT.listOf().optionalFieldOf("linked_to").forGetter(building -> coordList(building.linkedTo()))
-    ).apply(instance, (blueprint, x, y, z, rotation, linkedTo) ->
-            new Building(BlueprintRenames.current(blueprint), new BlockCoord(x, y, z), rotation, coord(linkedTo))));
+            Codec.INT.listOf().optionalFieldOf("linked_to").forGetter(building -> coordList(building.linkedTo())),
+            // O número de identidade (saves antigos: 0, a vila dá um ao carregar).
+            Codec.INT.optionalFieldOf("id", 0).forGetter(Building::id)
+    ).apply(instance, (blueprint, x, y, z, rotation, linkedTo, id) ->
+            new Building(BlueprintRenames.current(blueprint), new BlockCoord(x, y, z), rotation, coord(linkedTo), id)));
 
     // Uma rua reta: {type, x1, z1, x2, z2, width}.
     private static final Codec<Road> ROAD_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -160,8 +166,15 @@ public class VillageSavedData extends SavedData {
             // A vila ficou sem comida na última refeição? (vilas antigas: não)
             Codec.BOOL.optionalFieldOf("hungry", false).forGetter(Village::hungry),
             // A parte do workforce que vem do marco (vilas antigas: o padrão, 10).
-            Codec.INT.optionalFieldOf("base_workforce", Village.FOUNDING_WORKFORCE).forGetter(Village::baseWorkforce)
-    ).apply(instance, (village, material, roads, workforce, hungry, baseWorkforce) -> {
+            Codec.INT.optionalFieldOf("base_workforce", Village.FOUNDING_WORKFORCE).forGetter(Village::baseWorkforce),
+            // O próximo número de identidade de prédio (vilas antigas: 1; ensureBuildingIds corrige).
+            Codec.INT.optionalFieldOf("next_building_id", 1).forGetter(Village::nextBuildingId),
+            // O estoque em memória {"minecraft:bread": 3} (vilas antigas: vazio).
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("storage", Map.of()).forGetter(Village::storage)
+    ).apply(instance, (village, material, roads, workforce, hungry, baseWorkforce, nextBuildingId, storage) -> {
+        village.setStorage(storage);
+        village.setNextBuildingId(nextBuildingId);
+        village.ensureBuildingIds(); // saves antigos: dá número a quem não tem
         village.setBaseWorkforce(baseWorkforce);
         village.setMaterial(material);
         village.setRoads(roads);
@@ -264,14 +277,6 @@ public class VillageSavedData extends SavedData {
         return village;
     }
 
-    public Optional<Village> abandonByMarker(String dimension, int x, int y, int z) {
-        Optional<Village> village = manager.abandonByMarker(dimension, x, y, z);
-        if (village.isPresent()) {
-            setDirty();
-        }
-        return village;
-    }
-
     // Recalcula o WORKFORCE da vila pelos prédios prontos e salva se mudou. Chamado sempre que um
     // prédio fica pronto (ou é trocado por uma melhoria), e ao abrir o mundo / dar /reload (o JSON de
     // uma planta pode ter mudado o "workforce"). Devolve quanto mudou (+2 = casa nova).
@@ -341,6 +346,11 @@ public class VillageSavedData extends SavedData {
         // Toda obra nova entra na fila SEM começar: o VillageWork começa quando houver 100% do material.
         ConstructionSite site = new ConstructionSite(blueprintId, origin, 0, WorkTask.DEFAULT_PRIORITY, false, reason,
                 rotation, upgradeOf);
+        // MELHORIA: a obra é do MESMO prédio, então usa o número dele (obra nova ganha um número ao entrar na vila).
+        if (upgradeOf != null) {
+            village.buildings().stream().filter(b -> b.origin().equals(upgradeOf)).findFirst()
+                    .ifPresent(old -> site.setBuildingId(old.id()));
+        }
         if (site.isPlayerRequested()) {
             village.addSiteAhead(site); // H6.4: o pedido do jogador passa na frente das obras da vila
         } else {
@@ -378,10 +388,18 @@ public class VillageSavedData extends SavedData {
     // A obra acabou: sai da fila e vira um prédio pronto (se era melhoria, substitui o prédio antigo).
     public void finishConstruction(Village village, ConstructionSite site) {
         village.removeSite(site);
-        village.addBuilding(new Building(site.blueprintId(), site.origin(), site.rotation(), site.linkedTo()),
+        village.addBuilding(new Building(site.blueprintId(), site.origin(), site.rotation(), site.linkedTo(),
+                        site.buildingId()),
                 site.upgradeOf());
         recalculateWorkforce(village); // casa nova = mais workforce
         setDirty();
+    }
+
+    // O PINCEL: a casa pronta passa a seguir outra planta (os blocos já foram trocados por VillageWork.restyle).
+    public void restyleBuilding(Village village, Building building, String newBlueprintId) {
+        if (village.restyleBuilding(building, newBlueprintId)) {
+            setDirty();
+        }
     }
 
     // Registra um prédio pronto sem obra (usado pelo /village build, que coloca tudo de uma vez).
@@ -402,8 +420,24 @@ public class VillageSavedData extends SavedData {
         setDirty();
     }
 
+    public boolean removeRoad(Village village, Road road) {
+        boolean removed = village.removeRoad(road);
+        if (removed) {
+            setDirty();
+        }
+        return removed;
+    }
+
     // Muda o material de construção da vila (soma "amount", que pode ser negativo; nunca fica abaixo de 0).
-    public void addMaterial(Village village, int amount) {
+    // Soma (ou tira, com negativo) unidades de um item do estoque em memória da vila.
+    public void changeStorage(Village village, String item, int amount) {
+        if (amount != 0) {
+            village.changeStorage(item, amount);
+            setDirty();
+        }
+    }
+
+        public void addMaterial(Village village, int amount) {
         village.setMaterial(village.material() + amount);
         setDirty();
     }

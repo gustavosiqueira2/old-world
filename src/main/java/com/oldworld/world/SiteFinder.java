@@ -31,7 +31,6 @@ public final class SiteFinder {
     }
 
     public static final int MARGIN = 2;                 // espaço livre entre prédios (caminho)
-    private static final int CENTER_CLEARANCE = 3;       // praça livre em volta do marco da vila
     private static final int MAX_HEIGHT_DIFFERENCE = 2;  // terreno mais irregular que isso não serve
     // Não constrói colado na borda da vila: os prédios ficam a pelo menos BORDER_MARGIN blocos do círculo.
     // É um número FIXO (pedido do usuário), não uma porcentagem: com vila grande, 10% virava uma faixa enorme.
@@ -131,7 +130,7 @@ public final class SiteFinder {
     // rua (ou sem ruas): o lugar livre mais perto do centro, sem giro.
     public static Optional<Placement> findPlacement(ServerLevel level, Village village, Blueprint blueprint) {
         MinecraftServer server = level.getServer();
-        List<Taken> taken = occupied(server, village, null, CENTER_CLEARANCE, 1);
+        List<Taken> taken = occupied(server, village, null, 1);
         Placement best = null;
         double bestDistance = Double.MAX_VALUE;
         for (Road road : village.roads()) {
@@ -223,7 +222,7 @@ public final class SiteFinder {
         if (relative.isEmpty()) {
             return new Spot("unloaded", level.getSeaLevel());
         }
-        List<Taken> taken = occupied(level.getServer(), village, null, CENTER_CLEARANCE, 1);
+        List<Taken> taken = occupied(level.getServer(), village, null, 1);
         return check(level, village, blueprint, relative.get(), taken, cornerX, cornerZ);
     }
 
@@ -312,14 +311,15 @@ public final class SiteFinder {
         }
         Optional<Area> next = chainArea(level.getServer(), upgrade.blueprintId(), building.rotation())
                 .map(a -> a.offset(origin.x(), origin.z()));
-        return next.isPresent() && occupied(level.getServer(), village, building, 0, 0).stream()
+        return next.isPresent() && occupied(level.getServer(), village, building, 0).stream()
                 .noneMatch(other -> other.area().intersects(next.get()));
     }
 
-    // As áreas já ocupadas na vila: prédios prontos e obras (com o espaço das melhorias), a praça em
-    // volta do marco e os baús. "except" = um prédio a ignorar (o que está sendo melhorado).
+    // As áreas já ocupadas na vila: prédios prontos e obras (com o espaço das melhorias), as ruas e os
+    // baús (o 1º fica em cima do marco, então o marco também fica livre). "except" = um prédio a ignorar
+    // (o que está sendo melhorado).
     private static List<Taken> occupied(MinecraftServer server, Village village, @Nullable Building except,
-                                        int centerClearance, int chestClearance) {
+                                        int chestClearance) {
         List<Taken> taken = new ArrayList<>();
         for (Building building : village.buildings()) {
             if (!building.equals(except)) {
@@ -335,9 +335,7 @@ public final class SiteFinder {
         for (Road road : village.roads()) {
             taken.add(new Taken(areaOf(road), false, true));
         }
-        // A praça do marco e os baús nunca são lotes modulares: a margem vale sempre.
-        taken.add(new Taken(new Area(village.x() - centerClearance, village.z() - centerClearance,
-                village.x() + centerClearance + 1, village.z() + centerClearance + 1), false));
+        // Os baús nunca são lotes modulares: a margem vale sempre.
         for (VillageChest chest : village.chests()) {
             taken.add(new Taken(new Area(chest.pos().x() - chestClearance, chest.pos().z() - chestClearance,
                     chest.pos().x() + chestClearance + 1, chest.pos().z() + chestClearance + 1), false));

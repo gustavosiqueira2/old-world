@@ -5,6 +5,7 @@ import com.oldworld.core.construction.ConstructionSite;
 import com.oldworld.core.village.Road;
 import com.oldworld.core.village.RoadType;
 import com.oldworld.core.village.Village;
+import com.oldworld.network.VillageBuildingsPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 // RUAS RETAS: conferir e fazer.
@@ -67,9 +69,7 @@ public final class Roads {
 
     // Faz a rua (na hora) e guarda na vila. Devolve quantos blocos de chão viraram rua.
     public static int place(ServerLevel level, Village village, Road road) {
-        Block block = RoadType.get(road.type())
-                .map(type -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(type.block())))
-                .orElse(Blocks.DIRT_PATH);
+        Block block = blockOf(road);
         int changed = 0;
         for (int x = road.minX(); x < road.maxX(); x++) {
             for (int z = road.minZ(); z < road.maxZ(); z++) {
@@ -82,13 +82,122 @@ public final class Roads {
                 BlockPos above = ground.above();
                 BlockState plant = level.getBlockState(above);
                 if (!plant.isAir() && plant.canBeReplaced() && plant.getFluidState().isEmpty()) {
-                    level.destroyBlock(above, false); // grama alta, flor: sai sem soltar item
+                    QuietBlocks.breakBlock(level, above); // grama alta, flor: sai sem soltar item
                 }
                 changed++;
             }
         }
         VillageSavedData.get(level.getServer()).addRoad(village, road);
         return changed;
+    }
+
+    // O bloco do chão da rua (do JSON do tipo; sem o tipo, caminho de terra).
+    private static Block blockOf(Road road) {
+        return RoadType.get(road.type())
+                .map(type -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(type.block())))
+                .orElse(Blocks.DIRT_PATH);
+    }
+
+    // O bloco do chão na coluna (x, z): o de cima de tudo (sem contar folhas).
+    private static BlockPos groundAt(ServerLevel level, int x, int z) {
+        return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+    }
+
+    // APAGAR um trecho de rua (botão no painel do trecho selecionado). Tira o trecho da vila e devolve o chão
+    // dele ao terreno: cada coluna que ainda é bloco de rua vira o chão que está em volta (grama, areia...).
+    // O que outra rua ainda cobre (o cruzamento, o pedaço dividido com o trecho vizinho) fica como está.
+    // Devolve false se o trecho não existe (a rede mudou enquanto o jogador clicava).
+    public static boolean remove(ServerLevel level, Village village, Road road) {
+        if (!VillageSavedData.get(level.getServer()).removeRoad(village, road)) {
+            return false;
+        }
+        Block block = blockOf(road);
+        for (int x = road.minX(); x < road.maxX(); x++) {
+            for (int z = road.minZ(); z < road.maxZ(); z++) {
+                if (coveredByRoad(village, x, z) || !level.isLoaded(new BlockPos(x, level.getSeaLevel(), z))) {
+                    continue;
+                }
+                BlockPos ground = groundAt(level, x, z);
+                if (level.getBlockState(ground).is(block)) {
+                    level.setBlockAndUpdate(ground, groundAround(level, village, block, x, z));
+                }
+            }
+        }
+        return true;
+    }
+
+    // Alguma rua da vila cobre a coluna (x, z)?
+    private static boolean coveredByRoad(Village village, int x, int z) {
+        for (Road road : village.roads()) {
+            if (x >= road.minX() && x < road.maxX() && z >= road.minZ() && z < road.maxZ()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // O chão que está EM VOLTA da coluna (fora das ruas), procurando até 4 blocos para cada lado.
+    // Assim a rua apagada no deserto vira areia, e no campo vira grama. Sem nada em volta: grama.
+    private static BlockState groundAround(ServerLevel level, Village village, Block roadBlock, int x, int z) {
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int distance = 1; distance <= 4; distance++) {
+            for (int[] d : directions) {
+                int nx = x + d[0] * distance;
+                int nz = z + d[1] * distance;
+                if (coveredByRoad(village, nx, nz) || !level.isLoaded(new BlockPos(nx, level.getSeaLevel(), nz))) {
+                    continue;
+                }
+                BlockState state = level.getBlockState(groundAt(level, nx, nz));
+                if (isGround(state) && !state.is(roadBlock)) {
+                    return state.getBlock().defaultBlockState();
+                }
+            }
+        }
+        return Blocks.GRASS_BLOCK.defaultBlockState();
+    }
+
+    // O FORMATO de um trecho de rua, para a visão destacar e selecionar (como as construções): a caixa vai da
+    // altura do chão mais baixo ao mais alto do trecho, e os blocos "de verdade" são os blocos de rua do chão.
+    // Vazio se nenhuma coluna está carregada ou é rua de verdade.
+    public static Optional<VillageBuildingsPayload.Shape> shapeOf(ServerLevel level, Road road) {
+        Block block = blockOf(road);
+        int sizeX = road.maxX() - road.minX();
+        int sizeZ = road.maxZ() - road.minZ();
+        int[] heights = new int[sizeX * sizeZ];
+        int minY = Integer.MAX_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int dx = 0; dx < sizeX; dx++) {
+            for (int dz = 0; dz < sizeZ; dz++) {
+                int x = road.minX() + dx;
+                int z = road.minZ() + dz;
+                heights[dz * sizeX + dx] = Integer.MIN_VALUE;
+                if (!level.isLoaded(new BlockPos(x, level.getSeaLevel(), z))) {
+                    continue;
+                }
+                BlockPos ground = groundAt(level, x, z);
+                if (level.getBlockState(ground).is(block)) {
+                    heights[dz * sizeX + dx] = ground.getY();
+                    minY = Math.min(minY, ground.getY());
+                    maxY = Math.max(maxY, ground.getY());
+                }
+            }
+        }
+        if (minY > maxY) {
+            return Optional.empty();
+        }
+        int sizeY = maxY - minY + 1;
+        byte[] solid = new byte[(sizeX * sizeY * sizeZ + 7) / 8];
+        for (int dx = 0; dx < sizeX; dx++) {
+            for (int dz = 0; dz < sizeZ; dz++) {
+                int y = heights[dz * sizeX + dx];
+                if (y != Integer.MIN_VALUE) {
+                    int i = VillageBuildingsPayload.Shape.index(dx, y - minY, dz, sizeX, sizeZ);
+                    solid[i >> 3] |= (byte) (1 << (i & 7));
+                }
+            }
+        }
+        return Optional.of(new VillageBuildingsPayload.Shape(road.type(), road.minX(), minY, road.minZ(),
+                sizeX, sizeY, sizeZ, solid, List.of(), 0, false, true));
     }
 
     // Chão que pode virar rua: terra, grama, areia, cascalho, pedra (o que for "terreno").

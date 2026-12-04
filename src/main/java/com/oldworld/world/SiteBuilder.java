@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -81,20 +80,21 @@ public final class SiteBuilder {
         }
         if (action.clearing()) {
             site.setStatus("clearing", Map.of());
-            // destroyBlock com "false": quebra com partículas e som, sem soltar item.
-            level.destroyBlock(action.pos(), false);
+            // Quebra com partículas e som, sem soltar item (nem a outra metade de uma cama/porta).
+            QuietBlocks.breakBlock(level, action.pos());
             return true;
         }
         site.setStatus("building", Map.of());
-        place(level, ConstructionPlans.placementGroup(level, site, plan.get(), action));
+        place(level, site, plan.get(), ConstructionPlans.placementGroup(level, site, plan.get(), action));
         return true;
     }
 
     // COLOCAR: o bloco (ou as duas metades de uma porta/cama, na mesma hora).
-    private static void place(ServerLevel level, Map<BlockPos, BlockState> group) {
-        // UPDATE_CLIENTS: avisa os jogadores, sem atualizar os vizinhos. Assim uma tocha não "cai"
-        // enquanto a parede dela ainda não existe.
-        group.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
+    private static void place(ServerLevel level, ConstructionSite site, ConstructionPlans.Plan plan,
+                              Map<BlockPos, BlockState> group) {
+        // Sem avisar os vizinhos (QuietBlocks): uma tocha não "cai" enquanto a parede dela ainda não existe,
+        // e a metade de uma cama não se quebra antes da outra chegar. Com os dados extras (desenho do banner...).
+        ConstructionPlans.place(level, site, plan, group);
         BlockPos first = group.keySet().iterator().next();
         SoundType sound = group.get(first).getSoundType();
         level.playSound(null, first, sound.getPlaceSound(), SoundSource.BLOCKS,

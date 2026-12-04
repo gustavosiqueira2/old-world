@@ -24,13 +24,16 @@ import java.util.Map;
 //   workers, slots, profession -> quanto workforce trabalha ali, quantas vagas e a profissão
 //   inputs, outputs -> a receita atual (gasta / produz por ciclo)
 //   workforce  -> quanto workforce o prédio dá para a vila (a casa = 2; 0 = nenhum)
+//   nextStyle  -> casa PRONTA com variações: o próximo modelo (o pincel do painel troca para ele); "" = sem pincel
+//   buildingId -> o número de identidade do prédio (Building.id): o cliente confere se é a construção selecionada
 public record BuildingInfoPayload(int villageId, String blueprintId, int x, int y, int z, boolean site,
                                   int level, String category, String upgradeTo, String reason,
                                   int priority, String status, Map<String, Integer> missing,
                                   int progress, int clearSteps, int buildSteps, int cycleTicks,
                                   int workers, int slots, String profession,
                                   Map<String, Integer> inputs, Map<String, Integer> outputs,
-                                  int workforce, FieldsInfo fields) implements CustomPacketPayload {
+                                  int workforce, FieldsInfo fields, String nextStyle, int buildingId)
+        implements CustomPacketPayload {
 
     // Os CAMPOS ligados a este prédio (a fazenda): a planta do campo, quantos tem, o máximo, o ícone do botão
     // e o tamanho do campo (para o fantasma). NONE = o prédio não tem campos.
@@ -56,7 +59,8 @@ public record BuildingInfoPayload(int villageId, String blueprintId, int x, int 
                     buf.readVarInt(), buf.readUtf(), readMap(buf), readMap(buf),
                     buf.readVarInt(),
                     new FieldsInfo(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(), buf.readVarInt(),
-                            buf.readVarInt()));
+                            buf.readVarInt()),
+                    buf.readUtf(), buf.readVarInt());
         }
 
         @Override
@@ -90,6 +94,8 @@ public record BuildingInfoPayload(int villageId, String blueprintId, int x, int 
             buf.writeUtf(p.fields().icon());
             buf.writeVarInt(p.fields().sizeX());
             buf.writeVarInt(p.fields().sizeZ());
+            buf.writeUtf(p.nextStyle());
+            buf.writeVarInt(p.buildingId());
         }
     };
 

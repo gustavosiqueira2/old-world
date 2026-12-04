@@ -22,6 +22,8 @@ import java.util.Map;
 //                 BuildingPlanner). "" = obra pedida pelo jogador (comando).
 //  rotation    -> GIRO da planta (0 a 3 quartos de volta, sentido horário), veja Building.rotation
 //  upgradeOf   -> obra de MELHORIA: o canto do prédio que ela substitui; null = prédio novo
+//  buildingId  -> o número de identidade do prédio que esta obra vai virar (Building.id). Obra nova ganha um
+//                 número novo ao entrar na vila; a MELHORIA usa o número do prédio que ela melhora.
 public class ConstructionSite {
     private final String blueprintId;
     private final BlockCoord origin;
@@ -35,6 +37,7 @@ public class ConstructionSite {
     // PARTE de outro prédio (um campo da fazenda): o canto do prédio principal; null = não é.
     @Nullable
     private BlockCoord linkedTo;
+    private int buildingId;
     // Faltou material: a obra fica TRAVADA até este momento (tempo do jogo, em ticks) e sai do quadro
     // de tarefas, para o trabalhador ir fazer outra coisa. NÃO é salvo (ao reabrir, tenta de novo).
     private long blockedUntil;
@@ -136,6 +139,15 @@ public class ConstructionSite {
 
     public String blueprintId() {
         return blueprintId;
+    }
+
+    // 0 = ainda sem número (a Village dá um quando a obra entra na vila).
+    public int buildingId() {
+        return buildingId;
+    }
+
+    public void setBuildingId(int buildingId) {
+        this.buildingId = buildingId;
     }
 
     public BlockCoord origin() {

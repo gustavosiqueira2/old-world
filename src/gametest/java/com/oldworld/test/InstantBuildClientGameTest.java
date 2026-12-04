@@ -1,6 +1,5 @@
 package com.oldworld.test;
 
-import com.oldworld.core.construction.Building;
 import com.oldworld.core.village.BlockCoord;
 import com.oldworld.core.village.Village;
 import com.oldworld.world.ConstructionPlans;
@@ -19,7 +18,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 // Roda com: .\gradlew runClientGameTest -Ptests=InstantBuild
 public class InstantBuildClientGameTest implements FabricClientGameTest {
 
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    private static final String HOUSE = "oldworld:e_house_1";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -54,7 +53,10 @@ public class InstantBuildClientGameTest implements FabricClientGameTest {
                 System.out.println("[oldworld-test] instant build: buildings " + village.buildings()
                         + ", wrong blocks " + wrong + ", material " + village.material()
                         + ", flag " + VillageSavedData.get(server).instantBuild());
-                check(village.buildings().equals(java.util.List.of(new Building(HOUSE, new BlockCoord(8, y - 1, 6)))),
+                // Compara planta e canto (o número de identidade do prédio é dado pela vila).
+                check(village.buildings().size() == 1 && village.buildings().getFirst().blueprintId().equals(HOUSE)
+                                && village.buildings().getFirst().origin().equals(new BlockCoord(8, y - 1, 6))
+                                && village.buildings().getFirst().id() > 0,
                         "the house should be a finished building: " + village.buildings());
                 check(wrong == 0, wrong + " wrong blocks");
                 check(village.material() == 0, "the site should have paid 10 material, left " + village.material());

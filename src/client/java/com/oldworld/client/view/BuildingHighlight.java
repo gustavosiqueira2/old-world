@@ -51,16 +51,15 @@ public final class BuildingHighlight {
             if (view != null && view.villageId() == payload.villageId()) {
                 shapes = payload.shapes();
                 shapesVillage = payload.villageId();
-                // A construção selecionada pode ter mudado (obra virou prédio): troca pelo formato novo,
-                // ou tira a seleção se ela não existe mais.
+                // A construção selecionada pode ter mudado (pincel ou melhoria trocaram a planta): acha a MESMA
+                // pelo número e pega o formato novo, ou tira a seleção se ela não existe mais.
                 if (selected != null) {
                     VillageBuildingsPayload.Shape old = selected;
-                    selected = shapes.stream()
-                            .filter(s -> s.blueprintId().equals(old.blueprintId()) && s.x() == old.x()
-                                    && s.y() == old.y() && s.z() == old.z())
-                            .findFirst().orElse(null);
+                    selected = shapes.stream().filter(s -> s.sameBuilding(old)).findFirst().orElse(null);
                     if (selected == null) {
                         BuildingInfoPanel.select(null);
+                    } else {
+                        BuildingInfoPanel.updateShape(selected); // a mesma construção: o painel não recomeça
                     }
                 }
             }
@@ -106,6 +105,19 @@ public final class BuildingHighlight {
     public static boolean select(String blueprintId, int x, int y, int z) {
         for (VillageBuildingsPayload.Shape shape : shapes) {
             if (shape.blueprintId().equals(blueprintId) && shape.x() == x && shape.y() == y && shape.z() == z) {
+                selected = shape;
+                BuildingInfoPanel.select(shape);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Seleciona o trecho de rua que cobre a coluna (x, z), se ele já chegou do servidor. Para os testes.
+    public static boolean selectRoad(int x, int z) {
+        for (VillageBuildingsPayload.Shape shape : shapes) {
+            if (shape.road() && x >= shape.x() && x < shape.x() + shape.sizeX()
+                    && z >= shape.z() && z < shape.z() + shape.sizeZ()) {
                 selected = shape;
                 BuildingInfoPanel.select(shape);
                 return true;
@@ -224,6 +236,19 @@ public final class BuildingHighlight {
             drawSilhouette(graphics, client, shape, fov, 1, false, WHITE);
         }
         graphics.pose().popMatrix();
+    }
+
+    // Um ponto do mundo na tela, em pixels da GUI ({x, y}), ou null se está atrás da câmera.
+    static double @Nullable [] projectToGui(double x, double y, double z, double fov) {
+        Minecraft client = Minecraft.getInstance();
+        int width = client.getWindow().getWidth();
+        int height = client.getWindow().getHeight();
+        double[] p = new Projector(client.gameRenderer.mainCamera(), width, height, fov).project(x, y, z);
+        if (p == null) {
+            return null;
+        }
+        double guiScale = client.getWindow().getGuiScale();
+        return new double[]{p[0] / guiScale, p[1] / guiScale};
     }
 
     private static final int WHITE = 0xFFFFFF;

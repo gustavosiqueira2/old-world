@@ -102,13 +102,25 @@ public final class VillagePlanner {
             if (decision.isEmpty() || decision.get().isUpgrade()) {
                 break;
             }
+            // GRUPO de variações (as casas): o planejador escolhe "uma casa"; aqui sorteia QUAL das variações.
+            BuildingPlanner.Decision planned = decision.get();
+            List<Blueprint> variants = BlueprintLibrary.variants(planned.blueprint().choiceId());
+            if (variants.size() > 1) {
+                // Sem repetir as 2 últimas casas da vila (BlueprintLibrary.NO_REPEAT).
+                List<String> recent = BlueprintLibrary.recentOfGroup(village, planned.blueprint().choiceId());
+                List<Blueprint> allowed = variants.stream().filter(v -> !recent.contains(v.id())).toList();
+                List<Blueprint> pool = allowed.isEmpty() ? variants : allowed;
+                decision = Optional.of(new BuildingPlanner.Decision(
+                        pool.get(level.getRandom().nextInt(pool.size())), null, planned.reason()));
+            }
             // Ruas: o lugar na beira de uma rua, com a frente virada para ela (findPlacement diz o giro).
             placement = SiteFinder.findPlacement(level, village, decision.get().blueprint());
             if (placement.isPresent()) {
                 break;
             }
             Blueprint noSpace = decision.get().blueprint();
-            candidates.remove(noSpace);
+            // Sem lugar para uma variação = sem lugar para nenhuma (todas têm o mesmo tamanho): tira o grupo todo.
+            candidates.removeIf(b -> b.choiceId().equals(noSpace.choiceId()));
             decision = Optional.empty();
         }
         if (decision.isEmpty()) {

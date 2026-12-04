@@ -33,9 +33,9 @@ import java.util.Map;
 //     e a conferência acusa nomes errados;
 //  2) um save ANTIGO (nomes test_house_* e a small_house apagada) carrega com os nomes novos;
 //  3) o cliente pede a lista de plantas de nível 1 de uma vila e recebe cada uma na função certa, com tamanho,
-//     material e o que a vila não pode ter (H6.2: a vila já tem praça -> a praça vem bloqueada);
+//     e material;
 //  4) na visão, a barra de construção com GRUPOS: cada grupo mostra os botões das plantas dele (prints),
-//     um grupo por vez; a praça bloqueada não começa a posicionar; ESC fecha o grupo.
+//     um grupo por vez; ESC fecha o grupo.
 // Roda com: .\gradlew runClientGameTest -Ptests=Catalog
 public class CatalogClientGameTest implements FabricClientGameTest {
 
@@ -94,53 +94,52 @@ public class CatalogClientGameTest implements FabricClientGameTest {
             check(sites.isEmpty(), "sites of removed blueprints should be dropped: " + sites);
             check(buildings.equals(List.of("oldworld:e_fac_bread")),
                     "buildings were not migrated: " + buildings);
-            check(workplaces.equals(List.of("work:oldworld:e_fac_bread@30,64,30")),
+            // Prédios sem número (save antigo) ganham um ao carregar, e a chave do local de trabalho passa
+            // de "work:<planta>@x,y,z" para "work:#<número>", mantendo o estado.
+            Building oldBakery = old.buildings().getFirst();
+            check(oldBakery.id() > 0 && old.nextBuildingId() > oldBakery.id(),
+                    "the old bakery should get an id: " + oldBakery + ", next " + old.nextBuildingId());
+            check(workplaces.equals(List.of("work:#" + oldBakery.id())),
                     "workplaces were not migrated: " + workplaces);
-            check(old.workplaces().get("work:oldworld:e_fac_bread@30,64,30").priority() == 7,
+            check(old.workplaces().get(oldBakery.workKey()).priority() == 7,
                     "the bakery should keep its priority");
 
-            // 3) A lista de plantas chega no cliente. Ela é de uma VILA (H6.2: o que a vila pode ter):
-            //    vila de teste que já tem uma praça (só o registro, sem blocos: basta para a regra).
+            // 3) A lista de plantas chega no cliente (pedida para uma vila de teste).
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
             int villageId = world.getServer().computeOnServer(server -> {
                 VillageSavedData villages = VillageSavedData.get(server);
                 Village village = villages.found("Catalogo", "minecraft:overworld", 0, y, 0);
                 villages.setAutoBuild(village, false);
-                villages.addBuilding(village, new Building("oldworld:e_center_main_1", new BlockCoord(8, y, 8)));
                 return village.id();
             });
             context.runOnClient(client -> BlueprintCatalog.request(villageId));
             context.waitFor(client -> BlueprintCatalog.received(villageId), 100);
             List<String> houses = ids(BlueprintCatalog.of("house"));
             List<String> work = ids(BlueprintCatalog.of("work"));
-            List<String> center = ids(BlueprintCatalog.of("center"));
-            System.out.println("[oldworld-test] catalog: house " + houses + ", work " + work + ", center " + center);
+            System.out.println("[oldworld-test] catalog: house " + houses + ", work " + work);
             for (BlueprintCatalogPayload.Entry entry : BlueprintCatalog.all()) {
                 System.out.println("[oldworld-test]   " + entry.id() + " " + entry.sizeX() + "x" + entry.sizeY() + "x"
-                        + entry.sizeZ() + " material " + entry.material() + " blocked=" + entry.blocked() + " by " + entry.blockingId());
+                        + entry.sizeZ() + " material " + entry.material());
             }
-            // Só plantas de nível 1 (e que não são parte de outra). Hoje a única casa é a modular.
-            check(houses.equals(List.of("oldworld:e_house_modular_tst")), "houses: " + houses);
+            // Só plantas de nível 1 (e que não são parte de outra). As 6 casas são UM botão só (o grupo).
+            check(houses.equals(List.of("oldworld:e_house")), "houses: " + houses);
+            List<String> houseVariants = BlueprintCatalog.of("house").getFirst().variants();
+            check(houseVariants.size() == 6, "the house button should have the 6 variants: " + houseVariants);
             check(work.equals(List.of("oldworld:e_fac_bread", "oldworld:e_fac_material", "oldworld:e_fac_wheat_main")),
                     "work: " + work);
-            check(center.equals(List.of("oldworld:e_center_main_1")), "center: " + center);
             List<String> strut = ids(BlueprintCatalog.of("strut"));
-            check(strut.equals(List.of("oldworld:e_strut_market")), "strut: " + strut);
+            check(strut.equals(List.of("oldworld:e_strut_bar", "oldworld:e_strut_market")), "strut: " + strut);
             List<String> storage = ids(BlueprintCatalog.of("storage"));
             check(storage.equals(List.of("oldworld:e_storage_main")), "storage: " + storage);
             for (BlueprintCatalogPayload.Entry entry : BlueprintCatalog.all()) {
                 check(entry.sizeX() > 0 && entry.sizeY() > 0 && entry.sizeZ() > 0, entry.id() + " has no size");
                 // Custo em material de construção (por enquanto todas custam 10).
                 check(entry.material() == Blueprint.DEFAULT_MATERIAL, entry.id() + " costs " + entry.material());
-                // A vila já tem praça: só a praça vem bloqueada, apontando para a praça que existe.
-                boolean isCenter = entry.category().equals("center");
-                check(entry.isBlocked() == isCenter, entry.id() + " blocked=" + entry.blocked());
-                if (isCenter) {
-                    check(entry.blocked().equals("center_exists") && entry.blockingId().equals("oldworld:e_center_main_1"),
-                            "plaza should be blocked by the existing plaza: " + entry);
-                }
             }
+            // A praça saiu (pedido do usuário): nenhuma planta da categoria "center" e nenhum botão dela.
+            check(BlueprintCatalog.all().stream().noneMatch(entry -> entry.id().equals("oldworld:e_center_main_1")),
+                    "the plaza should not be in the catalog anymore");
 
             // 4) A barra de construção com grupos (prints em build/run/clientGameTest/screenshots).
             OpenVillageViewPayload view = new OpenVillageViewPayload(villageId, "Catalogo", 0, y, 0, 32);
@@ -155,7 +154,7 @@ public class CatalogClientGameTest implements FabricClientGameTest {
             context.takeScreenshot("build_bar_build");
             check(context.computeOnClient(client -> BuildMenu.GROUP_BUILD.equals(BuildMenu.openGroup())
                     && BuildMenu.buttonCenter(BuildMenu.ROAD) != null
-                    && BuildMenu.buttonCenter("oldworld:e_house_modular_tst") != null
+                    && BuildMenu.buttonCenter("oldworld:e_house") != null
                     && BuildMenu.buttonCenter("oldworld:e_storage_main") != null
                     && BuildMenu.buttonCenter("oldworld:e_strut_market") == null
                     && BuildMenu.buttonCenter("oldworld:e_fac_bread") == null), "build group: roads, houses and warehouse");
@@ -165,7 +164,7 @@ public class CatalogClientGameTest implements FabricClientGameTest {
                     && BuildMenu.buttonCenter("oldworld:e_storage_main")[0] < BuildMenu.buttonCenter(BuildMenu.GROUP_WORK)[0]),
                     "the build group should expand between the hammer and the face");
 
-            // O outro grupo TROCA (um aberto por vez): trabalho, a cadeia do pão, centro e mercado.
+            // O outro grupo TROCA (um aberto por vez): trabalho, a cadeia do pão e o mercado.
             // A padaria e a fazenda NÃO aparecem soltas: só dentro da cadeia do pão (depois da mina).
             String breadChain = BuildMenu.CHAIN_PREFIX + "bread";
             GameTests.pointBuildButton(context, BuildMenu.GROUP_WORK, true);
@@ -177,10 +176,12 @@ public class CatalogClientGameTest implements FabricClientGameTest {
                     && BuildMenu.buttonCenter("oldworld:e_fac_wheat_main") == null
                     && BuildMenu.buttonCenter("oldworld:e_fac_material") != null
                     && BuildMenu.buttonCenter(breadChain) != null
-                    && BuildMenu.buttonCenter("oldworld:e_center_main_1") != null
                     && BuildMenu.buttonCenter("oldworld:e_strut_market") != null
-                    && BuildMenu.buttonCenter("oldworld:e_fac_material")[0] < BuildMenu.buttonCenter(breadChain)[0]),
-                    "work group: mine, bread chain (after the mine), center and market");
+                    && BuildMenu.buttonCenter("oldworld:e_strut_bar") != null
+                    && BuildMenu.buttonCenter("oldworld:e_fac_material")[0] < BuildMenu.buttonCenter(breadChain)[0]
+                    // O bar fica ao lado do mercado (as estruturas em ordem de id: bar, mercado).
+                    && BuildMenu.buttonCenter("oldworld:e_strut_bar")[0] < BuildMenu.buttonCenter("oldworld:e_strut_market")[0]),
+                    "work group: mine, bread chain (after the mine), bar and market");
 
             // A cadeia do pão: abre o painel ACIMA da barra, com trigo (fazenda) -> pão (padaria).
             GameTests.pointBuildButton(context, breadChain, true);
@@ -193,18 +194,6 @@ public class CatalogClientGameTest implements FabricClientGameTest {
             GameTests.pointBuildButton(context, "oldworld:e_fac_bread", false);
             context.takeScreenshot("build_bar_bread_chain");
 
-            // A praça vem apagada; com o mouse em cima, o tooltip diz o motivo. Clicar nela não faz nada.
-            GameTests.pointBuildButton(context, "oldworld:e_center_main_1", false);
-            context.waitTicks(3);
-            context.takeScreenshot("build_bar_center_blocked");
-            String reason = context.computeOnClient(client ->
-                    BuildMenu.blockedText(BlueprintCatalog.of("center").get(0)).getString());
-            System.out.println("[oldworld-test] center blocked text: " + reason);
-            check(!reason.contains("screen.oldworld"), "blocked reason is not translated: " + reason);
-            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-            context.waitTicks(2);
-            check(context.computeOnClient(client -> !PlacementMode.active()
-                    && BuildMenu.GROUP_WORK.equals(BuildMenu.openGroup())), "a blocked blueprint should not start placing");
 
             // A padaria pode: clicar começa a posicionar, e clicar nela de novo desiste.
             GameTests.pointBuildButton(context, "oldworld:e_fac_bread", true);

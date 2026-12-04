@@ -1,0 +1,12 @@
+{
+  "structure": "oldworld:egypt/house/e_house_6",
+  "y_offset": -1,
+  "category": "house",
+  "level": 1,
+  "modular": true,
+  "group": "oldworld:e_house",
+  "cost": {
+    "wood": 1,
+    "stone": 70
+  }
+}

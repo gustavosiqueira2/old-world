@@ -34,7 +34,8 @@ public class PlayerOrderClientGameTest implements FabricClientGameTest {
 
     private static final String BAKERY = "oldworld:e_fac_bread";
     private static final String FIELD = "oldworld:e_fac_wheat_main";
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    // Uma variação da casa: o pedido abaixo vai pelo botão "Casa" (grupo) com semente 0, que sorteia esta.
+    private static final String HOUSE = "oldworld:e_house_1";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -108,7 +109,7 @@ public class PlayerOrderClientGameTest implements FabricClientGameTest {
                 return new int[]{spot.x(), spot.z()};
             });
             context.runOnClient(client -> ClientPlayNetworking.send(
-                    new CheckPlacementPayload(villageId, HOUSE, houseSpot[0], houseSpot[1], true)));
+                    new CheckPlacementPayload(villageId, "oldworld:e_house", houseSpot[0], houseSpot[1], true)));
             world.getServer().waitFor(server -> village(server, villageId).sites().size() == 2, 100);
             int[] house = world.getServer().computeOnServer(server -> {
                 ConstructionSite site = village(server, villageId).sites().get(1);

@@ -7,6 +7,7 @@ import com.oldworld.core.need.NeedReport;
 import com.oldworld.core.need.NeedStatus;
 import com.oldworld.core.need.NeedType;
 import com.oldworld.core.work.WorkTask;
+import com.oldworld.network.BuildingReachPayload;
 import com.oldworld.network.RequestVillageInventoryPayload;
 import com.oldworld.network.RequestVillageSummaryPayload;
 import com.oldworld.network.RequestVillageTasksPayload;
@@ -180,6 +181,18 @@ public final class VillagePanels {
         if (acceptFrom(id, name)) {
             inventory = items;
         }
+    }
+
+    // A felicidade que o painel do topo está mostrando (-1 = ainda não chegou resumo). Usado pelos testes.
+    public static int shownHappiness() {
+        return summary == null ? -1 : summary.happiness();
+    }
+
+    // As construções sem o workforce que precisam (do resumo da vila mostrada). O ReachMarkers desenha o
+    // selo vermelho de "parado" em cima delas.
+    static List<BuildingReachPayload.Target> understaffed() {
+        VillageSummaryPayload current = summary;
+        return current == null ? List.of() : current.understaffed();
     }
 
     public static void receiveSummary(VillageSummaryPayload payload) {
@@ -356,6 +369,8 @@ public final class VillagePanels {
     private static final Identifier PERSON_ICON = ModRegistry.id("textures/gui/person.png");
     // Bife 9x9 (o desenho da barra de fome, só que cinza como as silhuetas): total de comida.
     private static final Identifier FOOD_ICON = ModRegistry.id("textures/gui/food.png");
+    // Carinha sorrindo 9x9 (cinza como as outras): a FELICIDADE da vila.
+    private static final Identifier HAPPINESS_ICON = ModRegistry.id("textures/gui/happiness.png");
     private static final int ICON_SIZE = 9;
     // Painel da vila (no topo).
     private static final int HEADER_HEIGHT = 17;
@@ -365,21 +380,24 @@ public final class VillagePanels {
 
     // PAINEL DA VILA (referência em docs/ui): grudado no TOPO da tela, no meio, numa linha só:
     //
-    //   | [tábua] 40  [bife] 12      Waset      [pessoa] 10 |
+    //   | [tábua] 40  [bife] 12      Waset      [carinha] 3  [pessoa] 4/10 |
     //   +---------------------------------------------------------------+
     //
     // Esquerda: material de construção e total de comida (o número da comida tem a cor do estado: verde OK,
-    // laranja baixa, vermelho faltando). Meio: o nome. Direita: o WORKFORCE (o número já vem calculado do servidor).
+    // laranja baixa, vermelho faltando). Meio: o nome. Direita: a FELICIDADE e o WORKFORCE como LIVRE/TOTAL
+    // ("4/10" = 6 trabalhando agora; os números já vêm calculados do servidor).
     // Os dois lados têm a mesma largura, para o nome ficar bem no meio da tela.
     // Devolve {esquerda, direita, baixo} do painel, para as colunas de painéis não passarem por baixo dele.
     private static int[] extractVillageHeader(GuiGraphicsExtractor graphics, Font font, int screenWidth) {
-        String workforce = String.valueOf(summary.workforce());
+        // Workforce LIVRE / TOTAL: o livre cai quando alguém vai trabalhar numa obra ou num local de trabalho.
+        String workforce = Math.max(0, summary.workforce() - summary.usedWorkforce()) + "/" + summary.workforce();
         NeedReport food = findNeed(NeedType.FOOD);
         String foodText = food == null ? "" : String.valueOf(food.supply());
         String materialText = String.valueOf(summary.material());
         int leftWidth = ICON_SIZE + 2 + font.width(materialText)
                 + (food == null ? 0 : HEADER_ITEM_GAP + ICON_SIZE + 2 + font.width(foodText));
-        int rightWidth = ICON_SIZE + 2 + font.width(workforce);
+        String happiness = String.valueOf(summary.happiness());
+        int rightWidth = ICON_SIZE + 2 + font.width(happiness) + HEADER_ITEM_GAP + ICON_SIZE + 2 + font.width(workforce);
         int side = Math.max(leftWidth, rightWidth);
         int panelWidth = HEADER_PADDING + side + HEADER_NAME_GAP + font.width(villageName) + HEADER_NAME_GAP
                 + side + HEADER_PADDING;
@@ -408,8 +426,9 @@ public final class VillagePanels {
         }
         // Meio: o nome.
         graphics.centeredText(font, villageName, (left + right) / 2, textY, 0xFFFFE080);
-        // Direita: o workforce (encostado na borda da direita).
+        // Direita: a felicidade e o workforce (encostado na borda da direita).
         x = right - HEADER_PADDING - rightWidth;
+        x = extractIconCount(graphics, font, HAPPINESS_ICON, happiness, x, iconY, textY) + HEADER_ITEM_GAP;
         extractIconCount(graphics, font, PERSON_ICON, workforce, x, iconY, textY);
         return new int[]{left, right, bottom};
     }
@@ -775,6 +794,7 @@ public final class VillagePanels {
             // Locais de trabalho (H5.2).
             case "working" -> "screen.oldworld.village_view.phase_working";
             case "full" -> "screen.oldworld.village_view.phase_full";
+            case "stock_full" -> "screen.oldworld.village_view.phase_stock_full"; // estoque da vila cheio
             case "no_input" -> "screen.oldworld.village_view.phase_no_input";
             // Status ainda desconhecido (ninguém trabalhou nela desde que o mundo abriu): deduz pela fase.
             default -> build.clearing()

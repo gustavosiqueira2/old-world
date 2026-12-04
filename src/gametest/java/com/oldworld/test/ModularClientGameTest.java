@@ -25,17 +25,18 @@ import java.util.Map;
 
 // TESTE AUTOMÁTICO: plantas MODULARES (o .nbt é o lote inteiro; lotes modulares podem ficar colados).
 //  1) Regras do terreno: outra casa modular pode ENCOSTAR no lote (x + largura), mas não sobrepor;
-//     uma planta não modular (a praça) continua precisando da margem de 2 blocos.
+//     uma planta não modular (o armazém) continua precisando da margem de 2 blocos.
 //  2) O ímã do fantasma (PlacementMode.snap): perto de um vizinho, encosta e alinha; longe, não muda.
 //  3) Pelo caminho de verdade (o pacote do confirmar da visão), 3 casas modulares em fila, coladas.
 //     Print "modular_row" com o fantasma das 3 obras.
 // Roda com: .\gradlew runClientGameTest -Ptests=Modular
 public class ModularClientGameTest implements FabricClientGameTest {
 
-    private static final String MODULAR = "oldworld:e_house_modular_tst";
-    // Uma planta NÃO modular (a praça), para conferir que a margem continua valendo com ela.
-    private static final String SIMPLE = "oldworld:e_center_main_1";
-    // Canto da 1ª casa: a fila de 3 vai de x -13 até 14, perto do marco mas fora da praça dele.
+    // Uma variação da casa (todas são lotes modulares 9x9).
+    private static final String MODULAR = "oldworld:e_house_1";
+    // Uma planta NÃO modular (o armazém), para conferir que a margem continua valendo com ela.
+    private static final String SIMPLE = "oldworld:e_storage_main";
+    // Canto da 1ª casa: a fila de 3 vai de x -13 até 14, perto do centro da vila.
     private static final int X0 = -13;
     private static final int Z0 = 6;
 
@@ -75,7 +76,7 @@ public class ModularClientGameTest implements FabricClientGameTest {
             expected.put("modular touching (x + width)", "ok");
             expected.put("modular touching (z + depth)", "ok");
             expected.put("modular overlapping 1 block", "occupied");
-            expected.put("non-modular plaza touching", "occupied");
+            expected.put("non-modular warehouse touching", "occupied");
             Map<String, String> got = world.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
                 Village village = village(server, villageId);
@@ -85,8 +86,8 @@ public class ModularClientGameTest implements FabricClientGameTest {
                 results.put("modular touching (x + width)", problem(SiteFinder.checkSpot(level, village, modular, X0 + w, Z0)));
                 results.put("modular touching (z + depth)", problem(SiteFinder.checkSpot(level, village, modular, X0, Z0 + d)));
                 results.put("modular overlapping 1 block", problem(SiteFinder.checkSpot(level, village, modular, X0 + w - 1, Z0)));
-                // A praça (não modular) encostada, sem margem: não pode.
-                results.put("non-modular plaza touching", problem(SiteFinder.checkSpot(level, village, simple, X0 + w, Z0)));
+                // O armazém (não modular) encostado, sem margem: não pode.
+                results.put("non-modular warehouse touching", problem(SiteFinder.checkSpot(level, village, simple, X0 + w, Z0)));
                 return results;
             });
             System.out.println("[oldworld-test] modular spot checks: " + got);
@@ -105,7 +106,7 @@ public class ModularClientGameTest implements FabricClientGameTest {
                 int x = X0 + w * i;
                 int expectedSites = i + 1;
                 context.runOnClient(client -> ClientPlayNetworking.send(
-                        new CheckPlacementPayload(villageId, MODULAR, x, Z0, true)));
+                        new CheckPlacementPayload(villageId, "oldworld:e_house", x, Z0, true)));
                 world.getServer().waitFor(server -> village(server, villageId).sites().size() == expectedSites, 100);
             }
             String row = world.getServer().computeOnServer(server -> village(server, villageId).sites().stream()

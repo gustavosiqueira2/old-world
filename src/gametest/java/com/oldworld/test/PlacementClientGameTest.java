@@ -8,6 +8,7 @@ import com.oldworld.client.view.IsometricViewScreen;
 import com.oldworld.client.view.PlacementMode;
 import com.oldworld.core.construction.Blueprint;
 import com.oldworld.core.construction.BlueprintLibrary;
+import com.oldworld.core.village.BlockCoord;
 import com.oldworld.core.village.Village;
 import com.oldworld.network.BlueprintCatalogPayload;
 import com.oldworld.network.OpenVillageViewPayload;
@@ -29,14 +30,16 @@ import java.util.Map;
 // TESTE AUTOMÁTICO (H6.3): escolher o lugar de uma planta com o mouse.
 //  1) As regras (SiteFinder.checkSpot, as mesmas da vila sozinha), lugar por lugar: livre, fora do raio,
 //     perto de outra construção, na água e chão desnivelado.
-//  2) Na tela: clicar numa planta do painel entra no modo posicionar; o fantasma fica vermelho no marco
-//     (praça livre em volta dele) e branco num lugar livre (prints); confirmar no vermelho não aceita;
+//  2) Na tela: clicar numa planta do painel entra no modo posicionar; o fantasma fica vermelho no baú da
+//     vila (em cima do marco) e branco num lugar livre (prints); confirmar no vermelho não aceita;
 //     direito cancela e o painel volta; esquerdo num lugar branco é aceito e vira OBRA (H6.4), com o
 //     fantasma dos blocos que faltam (prints site_ghost e site_ghost_half_built); ESC cancela.
 // Roda com: .\gradlew runClientGameTest -Ptests=Placement
 public class PlacementClientGameTest implements FabricClientGameTest {
 
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    // O botão "Casa" (grupo de 6 variações, uma sorteada por lote) e uma variação para as contas de terreno.
+    private static final String HOUSE = "oldworld:e_house";
+    private static final String HOUSE_1 = "oldworld:e_house_1";
     private static final String BAKERY = "oldworld:e_fac_bread";
 
     @Override
@@ -55,6 +58,8 @@ public class PlacementClientGameTest implements FabricClientGameTest {
                 VillageSavedData villages = VillageSavedData.get(server);
                 Village village = villages.found("Lugar", "minecraft:overworld", 0, y, 0);
                 villages.setAutoBuild(village, false);
+                // O baú da vila no centro (como o do marco): ninguém constrói em cima dele.
+                villages.addChest(village, new BlockCoord(0, y, 0));
                 return village.id();
             });
             // y + 1: a planta tem y_offset -1, então o canto fica em y. Dentro da vila, o build registra o prédio.
@@ -77,7 +82,7 @@ public class PlacementClientGameTest implements FabricClientGameTest {
             Map<String, String> got = world.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
                 Village village = VillageSavedData.get(server).findById(villageId).orElseThrow();
-                Blueprint house = BlueprintLibrary.get(HOUSE).orElseThrow();
+                Blueprint house = BlueprintLibrary.get(HOUSE_1).orElseThrow();
                 Map<String, String> results = new LinkedHashMap<>();
                 spots.forEach((expected, corner) -> {
                     SiteFinder.Spot spot = SiteFinder.checkSpot(level, village, house, corner[0], corner[1]);
@@ -106,7 +111,7 @@ public class PlacementClientGameTest implements FabricClientGameTest {
             check(context.computeOnClient(client -> HOUSE.equals(PlacementMode.blueprintId())),
                     "clicking the house should start placing it");
 
-            // Mouse no centro da tela = o marco: a praça em volta dele fica livre -> vermelho.
+            // Mouse no centro da tela = o baú da vila: não pode construir em cima -> vermelho.
             context.getInput().setCursorPos(window[0] / 2.0, window[1] / 2.0);
             String centre = waitResult(context);
             System.out.println("[oldworld-test] at the marker: " + centre);
@@ -151,6 +156,9 @@ public class PlacementClientGameTest implements FabricClientGameTest {
                 var shape = PlacementMode.result().shape();
                 return new int[]{shape.x(), shape.y(), shape.z()};
             });
+            // A casa sorteada que o fantasma mostra (uma das variações).
+            String variant = context.computeOnClient(client -> PlacementMode.result().shape().blueprintId());
+            check(variant.startsWith("oldworld:e_house_"), "the ghost should show a house variant, got " + variant);
             context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
             context.waitFor(client -> !PlacementMode.active(), 40);
             check(context.computeOnClient(client -> BuildMenu.GROUP_BUILD.equals(BuildMenu.openGroup())),
@@ -162,7 +170,7 @@ public class PlacementClientGameTest implements FabricClientGameTest {
                     .map(c -> c.blueprintId() + "@" + c.origin().x() + "," + c.origin().y() + "," + c.origin().z())
                     .findFirst().orElse("none"));
             System.out.println("[oldworld-test] site after confirming: " + site);
-            check(site.equals(HOUSE + "@" + chosen[0] + "," + chosen[1] + "," + chosen[2]),
+            check(site.equals(variant + "@" + chosen[0] + "," + chosen[1] + "," + chosen[2]),
                     "the confirmed place should become a construction site, got " + site);
             // O fantasma da obra aparece (o cliente recebe a obra com os blocos).
             context.waitFor(client -> GhostRenderer.ghostBlocks() > 0, 100);
@@ -174,7 +182,7 @@ public class PlacementClientGameTest implements FabricClientGameTest {
             int before = context.computeOnClient(client -> GhostRenderer.ghostBlocks());
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
-                ConstructionPlans.get(server, HOUSE).orElseThrow().target().forEach((pos, state) -> {
+                ConstructionPlans.get(server, variant).orElseThrow().target().forEach((pos, state) -> {
                     if (pos.getY() <= 2 && !state.isAir()) {
                         level.setBlock(new BlockPos(chosen[0] + pos.getX(), chosen[1] + pos.getY(), chosen[2] + pos.getZ()),
                                 state, Block.UPDATE_CLIENTS);

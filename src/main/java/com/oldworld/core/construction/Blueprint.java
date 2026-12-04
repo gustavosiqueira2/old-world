@@ -12,9 +12,9 @@ import java.util.Optional;
 
 // Uma PLANTA de prédio. Java puro.
 //
-//  id        -> nome da planta, ex.: "oldworld:e_house_simple_1" (vem do nome do arquivo JSON)
-//  structure -> qual arquivo .nbt tem os blocos, ex.: "oldworld:e_house_simple_1"
-//               (fica em data/oldworld/structure/e_house_simple_1.nbt)
+//  id        -> nome da planta, ex.: "oldworld:e_house_1" (vem do nome do arquivo JSON)
+//  structure -> qual arquivo .nbt tem os blocos, ex.: "oldworld:egypt/house/e_house_1"
+//               (fica em data/oldworld/structure/egypt/house/e_house_1.nbt)
 //  level     -> nível do prédio (1 = básico, 2 e 3 = melhorias)
 //  yOffset   -> quantos blocos o prédio sobe (+) ou desce (-) em relação ao ponto onde o jogador
 //               está (os pés). Planta que inclui o PISO na camada de baixo usa -1: o piso entra
@@ -36,9 +36,18 @@ import java.util.Optional;
 //               null = o cliente recebe um ícone padrão (o posto de trabalho, ou um pela categoria).
 //  workforce -> quanto WORKFORCE o prédio pronto dá para a vila (a casa = 2). Vem do campo "workforce"
 //               do JSON; sem ele, casa = DEFAULT_HOUSE_WORKFORCE e o resto = 0.
+//  group     -> GRUPO de variações (ex.: "oldworld:e_house" nas 6 casas e_house_1..6). Plantas do mesmo
+//               grupo são o MESMO prédio com aparências diferentes: no menu aparecem como um botão só
+//               (o id do grupo) e, a cada construção, uma delas é sorteada. null = planta sozinha.
+//  reach     -> ALCANCE pelas ruas, em blocos (o mercado = 40): até onde o efeito do prédio chega andando pelas
+//               ruas a partir da rua em que ele está (RoadReach). 0 = não tem alcance. Por enquanto só aparece
+//               (a linha verde -> amarelo -> vermelho ao clicar); o efeito em si vem depois.
+//  happiness -> FELICIDADE que o prédio pronto dá para a vila: este valor POR CASA PRONTA no alcance dele
+//               (o bar = 1: +1 por casa alcançada; dois bares na mesma casa contam uma vez só). 0 = nenhuma. Veja VillageBuffs.
 //
 // O nome que o jogador lê NÃO fica aqui: vem da tradução "blueprint.<namespace>.<nome>"
-// (ex.: "blueprint.oldworld.e_house_simple_1" -> "Casa Simples (nível 1)"), como todo texto do mod.
+// (ex.: "blueprint.oldworld.e_fac_bread" -> "Padaria"), como todo texto do mod. Planta de um grupo usa o
+// nome do grupo ("blueprint.oldworld.e_house" -> "Casa").
 public record Blueprint(String id, String structure, int level, int yOffset, BuildingCategory category,
                         Map<ResourceType, Integer> cost,
                         @Nullable Upgrade upgrade,
@@ -49,7 +58,10 @@ public record Blueprint(String id, String structure, int level, int yOffset, Bui
                         @Nullable Fields fields,
                         @Nullable String partOf,
                         @Nullable String icon,
-                        int workforce) {
+                        int workforce,
+                        @Nullable String group,
+                        int reach,
+                        int happiness) {
 
     // Os campos de uma planta principal: {"blueprint": "oldworld:e_fac_wheat_field", "max": 20, "icon": "minecraft:wheat"}.
     public record Fields(String blueprintId, int max, String icon) {
@@ -60,7 +72,7 @@ public record Blueprint(String id, String structure, int level, int yOffset, Bui
                      Map<ResourceType, Integer> cost, @Nullable Upgrade upgrade, @Nullable Workplace workplace,
                      @Nullable NeedType provides, boolean modular, int material) {
         this(id, structure, level, yOffset, category, cost, upgrade, workplace, provides, modular, material, null, null, null,
-                defaultWorkforce(category));
+                defaultWorkforce(category), null, 0, 0);
     }
 
     // Quanto workforce toda CASA dá, se o JSON não disser outro valor (pedido do usuário; ajustável depois).
@@ -99,9 +111,20 @@ public record Blueprint(String id, String structure, int level, int yOffset, Bui
         cost = Collections.unmodifiableMap(copy);
     }
 
-    // Chave de tradução do nome: "oldworld:e_house_simple_1" -> "blueprint.oldworld.e_house_simple_1".
+    // Chave de tradução do nome: "oldworld:e_fac_bread" -> "blueprint.oldworld.e_fac_bread".
+    // Planta de um grupo: o nome do grupo (as 6 casas se chamam todas "Casa").
     public String nameKey() {
+        return nameKey(group != null ? group : id);
+    }
+
+    // A chave de tradução de qualquer id (planta ou grupo).
+    public static String nameKey(String id) {
         return "blueprint." + id.replace(':', '.');
+    }
+
+    // O id que o jogador escolhe no menu: o do grupo, ou o da própria planta se ela não tem grupo.
+    public String choiceId() {
+        return group != null ? group : id;
     }
 
     // A categoria que o NOME da planta indica (H6.1): "oldworld:e_fac_bread" -> WORK.

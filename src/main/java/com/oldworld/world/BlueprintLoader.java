@@ -2,6 +2,7 @@ package com.oldworld.world;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.oldworld.core.construction.Blueprint;
 import com.oldworld.core.construction.BlueprintLibrary;
@@ -41,8 +42,11 @@ import java.util.Optional;
 //                    "recipes": ["oldworld:bread"] },                 <- opcional (H5.2; receitas: H5.3)
 //     "provides": "food",                                               <- opcional (H5.5)
 //     "workforce": 2,                                                   <- opcional (padrão: casa 2, resto 0)
-//     "icon": "minecraft:wheat" }                                       <- opcional (botão na barra)
-public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintJson> {
+//     "icon": "minecraft:wheat",                                        <- opcional (botão na barra)
+//     "group": "oldworld:e_house",                                      <- opcional (variação sorteada)
+//     "reach": 40,                                                      <- opcional (alcance pelas ruas)
+//     "happiness": 1 }                          <- opcional (+felicidade por casa pronta no alcance)
+public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintLoader.BlueprintFile> {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -51,7 +55,8 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
                                 Optional<UpgradeJson> upgrade, Optional<WorkplaceJson> workplace,
                                 Optional<String> provides, boolean modular, int material,
                                 Optional<FieldsJson> fields, Optional<Identifier> partOf,
-                                Optional<Identifier> icon, Optional<Integer> workforce) {
+                                Optional<Identifier> icon, Optional<Integer> workforce,
+                                Optional<Identifier> group, int reach) {
     }
 
     // "fields": {"blueprint": "oldworld:e_fac_wheat_field", "max": 20, "icon": "minecraft:wheat"}
@@ -89,7 +94,8 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             Vec3i.CODEC.optionalFieldOf("offset", Vec3i.ZERO).forGetter(UpgradeJson::offset)
     ).apply(instance, UpgradeJson::new));
 
-    private static final Codec<BlueprintJson> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    // 1º GRUPO de campos (cheio: 16). Campo novo vai no 2º grupo (ExtraJson, logo abaixo).
+    private static final MapCodec<BlueprintJson> BASE_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Identifier.CODEC.fieldOf("structure").forGetter(BlueprintJson::structure),
             Codec.INT.optionalFieldOf("level", 1).forGetter(BlueprintJson::level),
             // "y_offset": -1 para plantas que incluem o piso (o piso fica no nível do chão). Padrão 0.
@@ -111,8 +117,32 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
             // "icon": o item do botão da planta na barra de construção (opcional).
             Identifier.CODEC.optionalFieldOf("icon").forGetter(BlueprintJson::icon),
             // "workforce": quanto workforce o prédio pronto dá (sem ele: casa = 2, resto = 0).
-            Codec.INT.optionalFieldOf("workforce").forGetter(BlueprintJson::workforce)
+            Codec.INT.optionalFieldOf("workforce").forGetter(BlueprintJson::workforce),
+            // "group": "oldworld:e_house" = esta planta é uma VARIAÇÃO do grupo (sorteada a cada construção).
+            Identifier.CODEC.optionalFieldOf("group").forGetter(BlueprintJson::group),
+            // "reach": 40 = alcance pelas ruas, em blocos (padrão 0 = nenhum). É o 16º campo: o máximo do
+            // RecordCodecBuilder. Campo novo daqui em diante vai no 2º grupo (ExtraJson).
+            Codec.INT.optionalFieldOf("reach", 0).forGetter(BlueprintJson::reach)
     ).apply(instance, BlueprintJson::new));
+
+    // 2º GRUPO de campos da planta (o RecordCodecBuilder vai só até 16 por grupo). Os dois grupos são lidos do
+    // MESMO objeto JSON: para quem escreve a planta, é tudo uma lista só de campos.
+    public record ExtraJson(int happiness) {
+    }
+
+    private static final MapCodec<ExtraJson> EXTRA_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            // "happiness": 1 = quanta FELICIDADE o prédio pronto dá para cada casa pronta no alcance dele (o bar).
+            Codec.INT.optionalFieldOf("happiness", 0).forGetter(ExtraJson::happiness)
+    ).apply(instance, ExtraJson::new));
+
+    // O arquivo inteiro = os dois grupos juntos.
+    public record BlueprintFile(BlueprintJson base, ExtraJson extra) {
+    }
+
+    private static final Codec<BlueprintFile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            BASE_FIELDS.forGetter(BlueprintFile::base),
+            EXTRA_FIELDS.forGetter(BlueprintFile::extra)
+    ).apply(instance, BlueprintFile::new));
 
     public BlueprintLoader() {
         // json("blueprint"): procura arquivos .json dentro das pastas "blueprint" de todos os data packs.
@@ -126,9 +156,10 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
 
     // Chamado com todos os JSONs já lidos: {id da planta -> conteúdo}.
     @Override
-    protected void apply(Map<Identifier, BlueprintJson> loaded, ResourceManager resourceManager, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, BlueprintFile> loaded, ResourceManager resourceManager, ProfilerFiller profiler) {
         List<Blueprint> blueprints = new ArrayList<>();
-        loaded.forEach((id, json) -> {
+        loaded.forEach((id, file) -> {
+            BlueprintJson json = file.base();
             Map<ResourceType, Integer> cost = new EnumMap<>(ResourceType.class);
             json.cost().forEach((resource, amount) -> ResourceType.fromId(resource).ifPresentOrElse(
                     type -> cost.put(type, amount),
@@ -162,7 +193,10 @@ public class BlueprintLoader extends SimpleJsonResourceReloadListener<BlueprintL
                             f.icon().toString())).orElse(null),
                     json.partOf().map(Identifier::toString).orElse(null),
                     json.icon().map(Identifier::toString).orElse(null),
-                    Math.max(0, json.workforce().orElse(Blueprint.defaultWorkforce(category)))));
+                    Math.max(0, json.workforce().orElse(Blueprint.defaultWorkforce(category))),
+                    json.group().map(Identifier::toString).orElse(null),
+                    Math.max(0, json.reach()),
+                    Math.max(0, file.extra().happiness())));
         });
         // H6.1: avisa no log se o nome não segue o padrão (cultura)_(função)_(nome) ou não combina com a categoria.
         blueprints.stream().filter(b -> b.namingProblem() != null)

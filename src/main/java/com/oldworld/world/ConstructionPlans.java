@@ -12,6 +12,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
@@ -63,8 +67,11 @@ public final class ConstructionPlans {
     // do mapa continua ali (o prédio "se encaixa" no chão, em vez de cavar uma vala em volta). Veja build().
     // "entrance" = onde estava o Marcador de Frente na planta (relativa ao canto), ou null se a planta
     // não tem. É o lugar em pé na frente da porta; a rua vai ligar ali (no bloco de baixo).
+    // "blockData" = os DADOS EXTRAS de blocos especiais (relativo ao canto): desenhos dos banners, texto das
+    // placas, cacos dos vasos... O tipo do bloco (BlockState) não guarda isso; fica num "block entity".
     public record Plan(Vec3i size, List<BlockPos> clearOrder, List<Step> buildOrder, Map<BlockPos, BlockState> target,
-                       List<BlockPos> bedHeads, Set<BlockPos> keepTerrain, @Nullable BlockPos entrance) {
+                       List<BlockPos> bedHeads, Set<BlockPos> keepTerrain, @Nullable BlockPos entrance,
+                       Map<BlockPos, CompoundTag> blockData) {
         // Quantas camas o prédio tem.
         public int beds() {
             return bedHeads.size();
@@ -161,7 +168,10 @@ public final class ConstructionPlans {
         Set<BlockPos> keepTerrain = new HashSet<>();
         base.keepTerrain().forEach(p -> keepTerrain.add(rotatePos(p, sx, sz, r)));
         BlockPos entrance = base.entrance() == null ? null : rotatePos(base.entrance(), sx, sz, r);
-        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads, Set.copyOf(keepTerrain), entrance);
+        Map<BlockPos, CompoundTag> blockData = new HashMap<>();
+        base.blockData().forEach((p, tag) -> blockData.put(rotatePos(p, sx, sz, r), tag));
+        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads, Set.copyOf(keepTerrain), entrance,
+                Map.copyOf(blockData));
     }
 
     // Lado da caixa onde fica a FRENTE (o Marcador de Frente) da planta com este plano: 0 = norte (z menor),
@@ -229,6 +239,7 @@ public final class ConstructionPlans {
         }
 
         Map<BlockPos, BlockState> target = new HashMap<>();
+        Map<BlockPos, CompoundTag> blockData = new HashMap<>();
         BlockPos entrance = null;
         ListTag blocksTag = tag.getListOrEmpty("blocks");
         for (int i = 0; i < blocksTag.size(); i++) {
@@ -247,6 +258,8 @@ public final class ConstructionPlans {
                     state = Blocks.AIR.defaultBlockState();
                 }
                 target.put(relative, state);
+                // Os dados extras do bloco (o "nbt" dele na planta), se tiver: banner, placa, vaso...
+                block.getCompound("nbt").ifPresent(nbt -> blockData.put(relative, nbt));
             }
         }
 
@@ -307,7 +320,26 @@ public final class ConstructionPlans {
                 .sorted(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingInt(p -> p.getZ())
                         .thenComparingInt(p -> p.getX()))
                 .toList();
-        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads, Set.copyOf(keepTerrain), entrance);
+        return new Plan(size, clearOrder, buildOrder, Map.copyOf(target), bedHeads, Set.copyOf(keepTerrain), entrance,
+                Map.copyOf(blockData));
+    }
+
+    // COLOCA um grupo de blocos da obra (placementGroup) sem avisar os vizinhos (QuietBlocks) e, em cada um,
+    // os dados extras da planta (desenhos do banner, texto da placa...). Sem isso o banner saía liso.
+    public static void place(ServerLevel level, ConstructionSite site, Plan plan, Map<BlockPos, BlockState> group) {
+        BlockCoord o = site.origin();
+        BlockPos origin = new BlockPos(o.x(), o.y(), o.z());
+        group.forEach((pos, state) -> {
+            QuietBlocks.set(level, pos, state);
+            CompoundTag data = plan.blockData().get(pos.subtract(origin));
+            BlockEntity blockEntity = data == null ? null : level.getBlockEntity(pos);
+            if (blockEntity != null) {
+                // Mesmo jeito que o jogo usa ao colocar uma estrutura: o block entity lê os dados salvos.
+                blockEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), data));
+                blockEntity.setChanged();
+                level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS); // os jogadores veem o desenho
+            }
+        });
     }
 
     // Junta x e z num número só, para usar como chave de coluna.

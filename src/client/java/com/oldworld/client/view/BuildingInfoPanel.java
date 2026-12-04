@@ -3,8 +3,11 @@ package com.oldworld.client.view;
 import com.oldworld.core.construction.ConstructionSite;
 
 import com.oldworld.network.BuildingInfoPayload;
+import com.oldworld.network.BuildingReachPayload;
 import com.oldworld.network.CancelConstructionPayload;
+import com.oldworld.network.DeleteRoadPayload;
 import com.oldworld.network.RequestBuildingInfoPayload;
+import com.oldworld.network.RestyleBuildingPayload;
 import com.oldworld.network.VillageBuildingsPayload;
 import com.oldworld.network.VillageTasksPayload;
 import com.oldworld.world.BuildReasons;
@@ -15,6 +18,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -38,21 +42,31 @@ public final class BuildingInfoPanel {
     private static VillageBuildingsPayload.@Nullable Shape selected;
     @Nullable
     private static BuildingInfoPayload info;
+    // O ALCANCE pelas ruas da construção selecionada (o mercado), ou null. O GhostRenderer desenha a linha.
+    @Nullable
+    private static BuildingReachPayload reach;
     private static int ticks;
 
     public static void initialize() {
         ClientPlayNetworking.registerGlobalReceiver(BuildingInfoPayload.TYPE, (payload, context) -> {
             VillageBuildingsPayload.Shape current = selected;
-            // Só aceita a resposta da construção que ainda está selecionada.
-            if (current != null && current.blueprintId().equals(payload.blueprintId()) && current.x() == payload.x()
-                    && current.y() == payload.y() && current.z() == payload.z()) {
+            // Só aceita a resposta da construção que ainda está selecionada (pelo NÚMERO dela: a planta pode
+            // ter mudado no meio do caminho, com o pincel, e continua sendo a mesma casa).
+            if (current != null && current.buildingId() == payload.buildingId() && current.site() == payload.site()) {
                 info = payload;
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(BuildingReachPayload.TYPE, (payload, context) -> {
+            VillageBuildingsPayload.Shape current = selected;
+            if (current != null && !current.road() && current.buildingId() == payload.buildingId()
+                    && current.site() == payload.site()) {
+                reach = payload;
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             IsometricViewScreen view = IsometricViewScreen.active();
             VillageBuildingsPayload.Shape current = selected;
-            if (view != null && current != null && ++ticks % 20 == 0) {
+            if (view != null && current != null && !current.road() && ++ticks % 20 == 0) {
                 request(view.villageId(), current);
             }
         });
@@ -62,11 +76,24 @@ public final class BuildingInfoPanel {
     static void select(VillageBuildingsPayload.@Nullable Shape shape) {
         selected = shape;
         info = null;
+        reach = null;
         ticks = 0;
         IsometricViewScreen view = IsometricViewScreen.active();
-        if (shape != null && view != null) {
+        if (shape != null && view != null && !shape.road()) { // trecho de rua: o painel não precisa do servidor
             request(view.villageId(), shape);
         }
+    }
+
+    // A MESMA construção chegou com formato novo (o pincel trocou a planta): troca só o formato, SEM apagar
+    // as informações (o painel não pisca nem volta a "Carregando...").
+    static void updateShape(VillageBuildingsPayload.Shape shape) {
+        selected = shape;
+    }
+
+    // O alcance pelas ruas da construção selecionada (ou null). Público para os testes.
+    @Nullable
+    public static BuildingReachPayload reach() {
+        return selected == null ? null : reach;
     }
 
     // As informações recebidas (ou null). Público para os testes.
@@ -76,7 +103,7 @@ public final class BuildingInfoPanel {
     }
 
     private static void request(int villageId, VillageBuildingsPayload.Shape shape) {
-        ClientPlayNetworking.send(new RequestBuildingInfoPayload(villageId, shape.blueprintId(), shape.x(), shape.y(), shape.z()));
+        ClientPlayNetworking.send(new RequestBuildingInfoPayload(villageId, shape.buildingId(), shape.site()));
     }
 
     // ---- Desenho ----
@@ -160,6 +187,41 @@ public final class BuildingInfoPanel {
         }
     }
 
+    // RUA: botão "Apagar rua" (painel de um trecho de rua selecionado). Guarda onde ficou, para o clique.
+    private record DeleteRoadRow() implements Row {
+        @Override
+        public int height() {
+            return CANCEL_HEIGHT + 4;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
+            Component text = Component.translatable("screen.oldworld.road.delete");
+            int buttonWidth = font.width(text) + 12;
+            int top = y + 3;
+            graphics.fill(x, top, x + buttonWidth, top + CANCEL_HEIGHT - 1, 0xFF5A2020);
+            graphics.outline(x, top, buttonWidth, CANCEL_HEIGHT - 1, 0xFFC05050);
+            graphics.text(font, text, x + 6, top + 3, 0xFFFFD0D0);
+            deleteRoadArea = new int[]{x, top, buttonWidth, CANCEL_HEIGHT - 1};
+        }
+    }
+
+    // Onde o botão "Apagar rua" foi desenhado no último quadro, ou null. Para o clique e os testes.
+    private static int @Nullable [] deleteRoadArea;
+
+    public static int @Nullable [] deleteRoadButton() {
+        return deleteRoadArea;
+    }
+
+    // Clique em "Apagar rua": pede ao servidor para apagar o trecho (pelo retângulo dele) e tira a seleção.
+    // Público para os testes.
+    public static void deleteRoad(int villageId, VillageBuildingsPayload.Shape road) {
+        ClientPlayNetworking.send(new DeleteRoadPayload(villageId, road.x(), road.z(),
+                road.x() + road.sizeX(), road.z() + road.sizeZ()));
+        BuildingHighlight.deselect();
+        BuildingHighlight.refresh(villageId); // o contorno some e os trechos vizinhos chegam já juntados
+    }
+
     // FAZENDA: o botão com o ícone do campo (trigo) e "3/20" (campos que tem / máximo); clicar planta mais um,
     // ligado a ela.
     // Cheio (20/20): o botão aparece apagado e não faz nada.
@@ -202,6 +264,30 @@ public final class BuildingInfoPanel {
                 data.x() + "," + data.y() + "," + data.z());
     }
 
+    // PINCEL (canto superior direito do painel, casa pronta com variações): troca para o próximo modelo.
+    private static final int BRUSH_SIZE = 10;
+    // Onde o pincel foi desenhado no último quadro {x, y, largura, altura}, ou null. Para o clique e os testes.
+    private static int @Nullable [] brushArea;
+
+    public static int @Nullable [] restyleButton() {
+        return brushArea;
+    }
+
+    // Clique no pincel: pede ao servidor a troca. A seleção continua a mesma (é a mesma casa, com o mesmo
+    // número); só a planta dela muda. Público para os testes.
+    public static void restyle(BuildingInfoPayload data) {
+        if (data.nextStyle().isEmpty()) {
+            return;
+        }
+        ClientPlayNetworking.send(new RestyleBuildingPayload(data.villageId(), data.buildingId()));
+        BuildingHighlight.refresh(data.villageId()); // o contorno pega o formato novo logo
+    }
+
+    private static boolean inside(int @Nullable [] area, double mouseX, double mouseY) {
+        return area != null && mouseX >= area[0] && mouseX < area[0] + area[2]
+                && mouseY >= area[1] && mouseY < area[1] + area[3];
+    }
+
     private static final int CANCEL_HEIGHT = 14;
     // Onde o botão de cancelar foi desenhado no último quadro {x, y, largura, altura}, ou null se não apareceu.
     private static int @Nullable [] cancelArea;
@@ -213,8 +299,18 @@ public final class BuildingInfoPanel {
 
     // Clique na visão: o botão "Cancelar obra". Devolve true se o clique foi nele.
     public static boolean mouseClicked(double mouseX, double mouseY) {
-        int[] fieldsButton = fieldsArea;
+        VillageBuildingsPayload.Shape shape = selected;
+        IsometricViewScreen view = IsometricViewScreen.active();
+        if (shape != null && shape.road() && view != null && inside(deleteRoadArea, mouseX, mouseY)) {
+            deleteRoad(view.villageId(), shape);
+            return true;
+        }
         BuildingInfoPayload current = info;
+        if (current != null && inside(brushArea, mouseX, mouseY)) {
+            restyle(current);
+            return true;
+        }
+        int[] fieldsButton = fieldsArea;
         if (fieldsButton != null && current != null && mouseX >= fieldsButton[0] && mouseX < fieldsButton[0] + fieldsButton[2]
                 && mouseY >= fieldsButton[1] && mouseY < fieldsButton[1] + fieldsButton[3]) {
             addField(current);
@@ -249,9 +345,13 @@ public final class BuildingInfoPanel {
         if (current == null) {
             return;
         }
-        BuildingInfoPayload data = info;
-        Component title = Component.translatable("blueprint." + current.blueprintId().replace(':', '.'));
-        List<Row> rows = data == null
+        BuildingInfoPayload data = current.road() ? null : info;
+        Component title = current.road()
+                ? Component.translatable("screen.oldworld.preview.road")
+                : Component.translatable("blueprint." + current.blueprintId().replace(':', '.'));
+        List<Row> rows = current.road()
+                ? roadRows(current)
+                : data == null
                 ? List.of(new TextRow(Component.translatable("screen.oldworld.village_view.loading"), 0xFFAAAAAA))
                 : rows(data);
 
@@ -263,11 +363,16 @@ public final class BuildingInfoPanel {
         // (antes ele descia por cima da barra de botões embaixo).
         panelHeight = Math.min(panelHeight, screenHeight - BOTTOM_SPACE - top);
         VillagePanels.extractFrame(graphics, font, left, top, WIDTH, panelHeight, title, false, false, null);
+        brushArea = null;
+        if (data != null && !data.nextStyle().isEmpty()) {
+            extractBrush(graphics, left + WIDTH - BRUSH_SIZE - 4, top + 4);
+        }
 
         int y = top + 18;
         int maxY = screenHeight - BOTTOM_SPACE - 4;
         cancelArea = null; // o CancelRow guarda a posição de novo se for desenhado
         fieldsArea = null; // idem para o botão de plantar campo
+        deleteRoadArea = null; // idem para o botão de apagar rua
         for (Row row : rows) {
             if (y + row.height() > maxY) {
                 break; // tela pequena: corta o que não cabe
@@ -275,6 +380,21 @@ public final class BuildingInfoPanel {
             row.draw(graphics, font, left + 7, y, WIDTH - 14);
             y += row.height();
         }
+    }
+
+    // O botãozinho do pincel: fundo, borda e o ícone do pincel (o item do jogo) pequeno.
+    private static void extractBrush(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.fill(x, y, x + BRUSH_SIZE, y + BRUSH_SIZE, 0xFF3A3A3A);
+        graphics.outline(x, y, BRUSH_SIZE, BRUSH_SIZE, 0xFF8B8B8B);
+        VillagePanels.extractSmallItem(graphics, new ItemStack(Items.BRUSH), x + 1, y + 1, BRUSH_SIZE - 2);
+        brushArea = new int[]{x, y, BRUSH_SIZE, BRUSH_SIZE};
+    }
+
+    // Trecho de rua: o tamanho no chão e o botão de apagar.
+    private static List<Row> roadRows(VillageBuildingsPayload.Shape road) {
+        return List.of(
+                new TextRow(Component.translatable("screen.oldworld.road.size", road.sizeX(), road.sizeZ()), 0xFFAAAAAA),
+                new DeleteRoadRow());
     }
 
     // Monta as linhas a partir das informações.
@@ -363,6 +483,7 @@ public final class BuildingInfoPanel {
                 rows.add(new TextRow(Component.translatable("screen.oldworld.building.cycle", hours), 0xFFAAAAAA));
                 int percent = data.cycleTicks() <= 0 ? 0 : data.progress() * 100 / data.cycleTicks();
                 rows.add(new BarRow(percent, "no_input".equals(data.status()) || "full".equals(data.status())
+                        || "stock_full".equals(data.status())
                         ? 0xFFD04040 : 0xFF5FBF4A, data.status().isEmpty()
                         ? Component.translatable("screen.oldworld.building.next_cycle")
                         : Component.translatable("screen.oldworld.building.status",

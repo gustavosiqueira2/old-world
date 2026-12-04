@@ -7,11 +7,13 @@ import com.oldworld.registry.ModCommands;
 import com.oldworld.registry.ModCreativeTabs;
 import com.oldworld.registry.LegacyIds;
 import com.oldworld.registry.ModItems;
+import com.oldworld.registry.ModEntities;
 import com.oldworld.registry.ModNetworking;
 import com.oldworld.world.BlueprintLoader;
 import com.oldworld.world.RoadLoader;
 import com.oldworld.world.ProductionLoader;
 import com.oldworld.world.ConstructionPlans;
+import com.oldworld.world.VillageCenter;
 import com.oldworld.world.VillageNeeds;
 import com.oldworld.world.VillagePlanner;
 import com.oldworld.world.SiteBuilder;
@@ -30,6 +32,7 @@ public class OldWorld implements ModInitializer {
     public void onInitialize() {
         // A ordem importa: a aba do criativo usa os blocos e itens, então eles vêm antes.
         ModBlocks.initialize();
+        ModEntities.initialize(); // o NPC (antes dos itens: o ovo usa o tipo da entidade)
         ModItems.initialize();
         LegacyIds.initialize(); // mundos antigos: "villagemod:x" vira "oldworld:x"
         ModCreativeTabs.initialize();
@@ -46,5 +49,6 @@ public class OldWorld implements ModInitializer {
         SiteBuilder.initialize(); // as obras com workforce andam sozinhas, bloco a bloco
         VillagePlanner.initialize(); // a vila escolhe a próxima obra sozinha, a cada 30 segundos
         VillageNeeds.initialize(); // necessidades: a refeição do dia, na hora da reunião
+        VillageCenter.initialize(); // o centro da vila abre a visão (clique direito com a mão vazia)
     }
 }

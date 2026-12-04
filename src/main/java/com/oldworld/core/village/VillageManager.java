@@ -57,13 +57,6 @@ public class VillageManager {
         return villages.stream().filter(v -> v.hasMarkerAt(dimension, x, y, z)).findFirst();
     }
 
-    // Remove a vila do marco nesta posição, se existir, e devolve a vila removida.
-    public Optional<Village> abandonByMarker(String dimension, int x, int y, int z) {
-        Optional<Village> village = findByMarker(dimension, x, y, z);
-        village.ifPresent(villages::remove);
-        return village;
-    }
-
     // Todas as vilas. "unmodifiable": quem chama pode ler, mas não mexer na lista por fora.
     public List<Village> all() {
         return Collections.unmodifiableList(villages);

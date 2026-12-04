@@ -24,11 +24,15 @@ import java.util.Set;
 // com o motivo perto do mouse.
 //
 // Quem decide se pode é o SERVIDOR, com as mesmas regras que a vila usa para escolher terreno sozinha
-// (SiteFinder.checkSpot) e a regra de "um centro só" (BuildRules):
+// (SiteFinder.checkSpot):
 //   o mouse muda de bloco -> CheckPlacementPayload -> PlacementResultPayload (fantasma + motivo)
 // Assim o cliente nunca precisa copiar as regras, e o clique de confirmação é conferido de novo lá.
 //
 // Clique esquerdo confirma; clique direito ou ESC cancela e volta para o painel de construção.
+//
+// VARIAÇÕES (as casas): o botão "Casa" é um GRUPO de plantas. Ao começar, o cliente sorteia uma SEMENTE e a
+// manda em todo pedido; com ela o servidor escolhe a casa de cada lote (sempre a mesma para o mesmo lote).
+// Assim o fantasma já mostra a casa sorteada, e arrastando cada lote novo ganha a sua.
 public final class PlacementMode {
     private PlacementMode() {
     }
@@ -45,6 +49,8 @@ public final class PlacementMode {
     private static int sizeX;
     private static int sizeZ;
     private static boolean modular;
+    // A semente do sorteio das variações (nova a cada vez que o jogador escolhe a planta no menu).
+    private static long seed;
     // O último canto perguntado ao servidor (MIN_VALUE = nenhum ainda). Arrastando, é o canto ATUAL.
     private static int askedX = Integer.MIN_VALUE;
     private static int askedZ = Integer.MIN_VALUE;
@@ -60,7 +66,7 @@ public final class PlacementMode {
     public static void initialize() {
         ClientPlayNetworking.registerGlobalReceiver(PlacementResultPayload.TYPE, (payload, context) -> {
             String current = blueprintId;
-            if (current == null || payload.villageId() != villageId || !payload.shape().blueprintId().equals(current)) {
+            if (current == null || payload.villageId() != villageId || !payload.blueprintId().equals(current)) {
                 return; // resposta velha (o jogador já cancelou ou trocou de planta)
             }
             result = payload;
@@ -80,7 +86,7 @@ public final class PlacementMode {
     // A barra de construção continua como estava (o grupo aberto fica aberto), igual às outras plantas.
     public static void startLinked(int village, String blueprintId, int sizeX, int sizeZ, String mainLink) {
         RoadMode.stop();
-        start(village, new BlueprintCatalogPayload.Entry(blueprintId, "work", sizeX, 1, sizeZ, 0, "", "", true, ""));
+        start(village, new BlueprintCatalogPayload.Entry(blueprintId, "work", sizeX, 1, sizeZ, 0, true, ""));
         link = mainLink;
     }
 
@@ -97,6 +103,7 @@ public final class PlacementMode {
         sizeX = entry.sizeX();
         sizeZ = entry.sizeZ();
         modular = entry.modular();
+        seed = java.util.concurrent.ThreadLocalRandom.current().nextLong();
         askedX = Integer.MIN_VALUE;
         askedZ = Integer.MIN_VALUE;
         dragStart = null;
@@ -155,7 +162,7 @@ public final class PlacementMode {
             int startX = start != null ? start[0] : askedX;
             int startZ = start != null ? start[1] : askedZ;
             ClientPlayNetworking.send(new CheckPlacementPayload(villageId, current, startX, startZ, askedX, askedZ, true,
-                    link));
+                    link, seed));
         }
     }
 
@@ -193,8 +200,8 @@ public final class PlacementMode {
             askedZ = cornerZ;
             int[] start = dragStart;
             ClientPlayNetworking.send(start == null
-                    ? new CheckPlacementPayload(villageId, current, cornerX, cornerZ, cornerX, cornerZ, false, link)
-                    : new CheckPlacementPayload(villageId, current, start[0], start[1], cornerX, cornerZ, false, link));
+                    ? new CheckPlacementPayload(villageId, current, cornerX, cornerZ, cornerX, cornerZ, false, link, seed)
+                    : new CheckPlacementPayload(villageId, current, start[0], start[1], cornerX, cornerZ, false, link, seed));
         }
     }
 
@@ -204,8 +211,9 @@ public final class PlacementMode {
     // Os lotes modulares da vila (prédios e obras), como {x, z, largura, profundidade}.
     private static List<int[]> modularNeighbors() {
         Set<String> modularIds = new HashSet<>();
+        // As construções guardam a variação ("oldworld:e_house_4"), então entram todas as variações do botão.
         BlueprintCatalog.all().stream().filter(BlueprintCatalogPayload.Entry::modular)
-                .forEach(entry -> modularIds.add(entry.id()));
+                .forEach(entry -> modularIds.addAll(entry.variants()));
         List<int[]> neighbors = new ArrayList<>();
         for (VillageBuildingsPayload.Shape shape : BuildingHighlight.shapes()) {
             if (modularIds.contains(shape.blueprintId())) {

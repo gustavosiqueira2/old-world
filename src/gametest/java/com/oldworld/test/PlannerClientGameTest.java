@@ -33,10 +33,9 @@ import java.util.Set;
 public class PlannerClientGameTest implements FabricClientGameTest {
 
     // A única casa hoje: a modular (dá +2 de workforce).
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    private static final String HOUSE = "oldworld:e_house_1";
     private static final String FIELD = "oldworld:e_fac_wheat_main";
     private static final String BAKERY = "oldworld:e_fac_bread";
-    private static final String PLAZA = "oldworld:e_center_main_1";
     private static final String MINE = "oldworld:e_fac_material";
     private static final String FOOD_MISSING = "need:food:missing";
     private static final String FOOD_LOW = "need:food:low";
@@ -57,10 +56,9 @@ public class PlannerClientGameTest implements FabricClientGameTest {
                 Building house2 = new Building(HOUSE, new BlockCoord(30, 64, 10));
                 Building field = new Building(FIELD, new BlockCoord(-10, 64, 10));
                 Building bakery = new Building(BAKERY, new BlockCoord(-10, 64, -10));
-                Building plaza = new Building(PLAZA, new BlockCoord(0, 64, 20));
                 Building mine = new Building(MINE, new BlockCoord(30, 64, 30));
-                // "all" = o estágio final da fundação: 2 casas, fazenda, padaria, mina e praça.
-                List<Building> all = List.of(house, house2, field, bakery, mine, plaza);
+                // "all" = o estágio final da fundação: 2 casas, fazenda, padaria e mina.
+                List<Building> all = List.of(house, house2, field, bakery, mine);
 
                 expect(server, "food missing, nothing built", List.of(house, house2), FOOD_MISSING_MAP, Set.of(), Set.of(),
                         FIELD, FOOD_MISSING);
@@ -78,8 +76,6 @@ public class PlannerClientGameTest implements FabricClientGameTest {
                         FIELD, BuildingPlanner.REASON_WORK);
                 expect(server, "food ok, no mine", List.of(house, house2, field, bakery), Map.of(), Set.of(), Set.of(),
                         MINE, BuildingPlanner.REASON_WORK);
-                expect(server, "food ok, no plaza", List.of(house, house2, field, bakery, mine), Map.of(), Set.of(), Set.of(),
-                        PLAZA, BuildingPlanner.REASON_CENTER);
                 // Caso relatado pelo usuário: 2 de workforce, 2 locais de trabalho, comida baixa e padaria cheia.
                 // Uma 2ª padaria ficaria vazia: não pode pedir. Casa nova também não (a comida não sobra),
                 // então o resultado é "nada".
@@ -97,7 +93,7 @@ public class PlannerClientGameTest implements FabricClientGameTest {
                         HOUSE + " (" + BuildingPlanner.REASON_GROWTH + ")");
                 expectGrowth(server, "food ok, balance one short of a house", all, 1, "nothing");
                 // Não existe mais "falta cama": sem casa e sem comida sobrando, nada.
-                expectGrowth(server, "no houses, balance 0", List.of(field, bakery, mine, plaza), 0, "nothing");
+                expectGrowth(server, "no houses, balance 0", List.of(field, bakery, mine), 0, "nothing");
             });
 
             // 2) Fundação de verdade: cada obra com o seu motivo.
@@ -114,10 +110,9 @@ public class PlannerClientGameTest implements FabricClientGameTest {
                 List<String> sites = village.sites().stream()
                         .map(site -> site.blueprintId() + "=" + site.reason()).toList();
                 System.out.println("[oldworld-test] founding sites with reasons: " + sites);
-                // Sem casas para os fundadores (agora é workforce): primeiro a comida (fazenda e padaria), depois
-                // a praça. A mina não cabe no mundo plano do teste (é pulada, NO_SPACE).
-                List<String> expected = List.of(FIELD + "=" + FOOD_MISSING, BAKERY + "=" + FOOD_MISSING,
-                        PLAZA + "=" + BuildingPlanner.REASON_CENTER);
+                // Sem casas para os fundadores (agora é workforce): a comida (fazenda e padaria).
+                // A mina não cabe no mundo plano do teste (é pulada, NO_SPACE).
+                List<String> expected = List.of(FIELD + "=" + FOOD_MISSING, BAKERY + "=" + FOOD_MISSING);
                 if (!sites.equals(expected)) {
                     throw new AssertionError("expected " + expected + ", got " + sites);
                 }

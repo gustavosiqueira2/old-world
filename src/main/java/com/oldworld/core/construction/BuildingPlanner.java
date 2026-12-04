@@ -30,8 +30,6 @@ import java.util.function.Predicate;
 //     - todas as vagas cheias -> um segundo prédio igual.
 //  3) Algum prédio de TRABALHO (nível 1) que a vila ainda não tem? -> constrói um. Primeiro o que
 //     produz um insumo, depois o que gasta. Vem antes das melhorias (pedido do usuário).
-//  3b) Algum prédio de CENTRO (nível 1, a praça) que a vila ainda não tem? -> constrói um. Fica depois
-//     de todos os outros que já existiam e antes das melhorias (pedido do usuário: antes da casa 2).
 //  4) Dá para MELHORAR algum prédio? -> o de nível mais baixo (empate: o mais antigo).
 //  5) CRESCER (H5.6): uma casa nova de nível 1, a que dá mais workforce que a comida aguenta.
 //  6) Algum prédio de ENFEITE (nível 1) que a vila ainda não tem? -> constrói um.
@@ -44,11 +42,10 @@ public final class BuildingPlanner {
     }
 
     // O MOTIVO de cada decisão (vai para a obra, o painel e o chat mostram):
-    //   "need:food:missing" / "need:food:low", "work", "center", "upgrade", "growth", "decoration".
+    //   "need:food:missing" / "need:food:low", "work", "upgrade", "growth", "decoration".
     public static final String REASON_WORK = "work";
     public static final String REASON_UPGRADE = "upgrade";
     public static final String REASON_DECORATION = "decoration";
-    public static final String REASON_CENTER = "center";
     public static final String REASON_GROWTH = "growth";
 
     public static String needReason(NeedType need, NeedStatus status) {
@@ -119,12 +116,6 @@ public final class BuildingPlanner {
         Optional<Blueprint> work = missingWork(buildings, blueprints);
         if (work.isPresent()) {
             return work.map(b -> new Decision(b, null, REASON_WORK));
-        }
-
-        // 3b) Centro da vila (a praça).
-        Optional<Blueprint> center = missingLevelOne(BuildingCategory.CENTER, buildings, blueprints);
-        if (center.isPresent()) {
-            return center.map(b -> new Decision(b, null, REASON_CENTER));
         }
 
         // 4) Melhorias: o prédio de nível mais baixo primeiro (sort é estável: empate = o mais antigo).

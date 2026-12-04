@@ -2,6 +2,7 @@ package com.oldworld.client.view;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import com.oldworld.network.BuildingReachPayload;
 import com.oldworld.network.PlacementResultPayload;
 import com.oldworld.network.RoadResultPayload;
 import com.oldworld.network.VillageBuildingsPayload;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,6 +80,8 @@ public final class GhostRenderer {
 
     private static void collectGhosts(LevelRenderContext context) {
         if (IsometricViewScreen.active() == null) {
+            shownReach = null; // fechou a visão: a linha de alcance não fica "pendurada" para a próxima vez
+            reachFade = 0;
             return; // fantasmas só na visão da vila
         }
         Minecraft client = Minecraft.getInstance();
@@ -106,6 +110,11 @@ public final class GhostRenderer {
         int[] area = PlacementMode.active() ? PlacementMode.dragArea() : null;
         if (area != null) {
             submitArea(context, level, camera, area, true, WHITE);
+        }
+        // ALCANCE da construção selecionada (o mercado): a linha pelas ruas.
+        BuildingReachPayload reach = fadeReach(BuildingInfoPanel.reach());
+        if (reach != null) {
+            submitReach(context, level, camera, reach, (int) Math.round(REACH_ALPHA * reachFade));
         }
         // RUA sendo arrastada: o chão inteiro dela pintado (branco = pode, vermelho = não pode).
         RoadResultPayload road = RoadMode.preview();
@@ -138,6 +147,89 @@ public final class GhostRenderer {
             }
         }
         submitGhosts(context, level, camera, carpets, rgb, AREA_ALPHA);
+    }
+
+    // Opacidade da linha de alcance (bem visível em cima da rua).
+    private static final int REACH_ALPHA = 0xC0;
+
+    // ALCANCE (pedido do usuário, parecido com as linhas do gráfico do GitKraken): uma linha de "tapetes" pela
+    // linha do meio das ruas, saindo da rua do prédio e seguindo as ligações. A cor vai de VERDE (na porta)
+    // para AMARELO (meio do alcance) e chega no VERMELHO no último bloco que ainda recebe o efeito.
+    // A linha APARECE e SOME devagar (pedido do usuário): a opacidade sobe de 0 até o normal ao selecionar
+    // e desce até 0 ao tirar a seleção. Enquanto some, continua desenhando a ÚLTIMA linha recebida.
+    private static final double REACH_FADE_SECONDS = 0.35;
+    @Nullable
+    private static BuildingReachPayload shownReach;
+    // 0 = invisível, 1 = opacidade normal.
+    private static double reachFade;
+    private static long lastFadeNanos;
+
+    // Avança a animação (pelo relógio de verdade, não pelos ticks: os testes aceleram os ticks)
+    // e diz qual linha desenhar agora (ou null).
+    @Nullable
+    private static BuildingReachPayload fadeReach(@Nullable BuildingReachPayload target) {
+        long now = System.nanoTime();
+        double step = lastFadeNanos == 0 ? 0 : (now - lastFadeNanos) / 1e9 / REACH_FADE_SECONDS;
+        lastFadeNanos = now;
+        if (target != null) {
+            if (shownReach != null && (shownReach.buildingId() != target.buildingId() || shownReach.site() != target.site())) {
+                reachFade = 0; // outro prédio: a linha nova começa a aparecer do zero
+            }
+            shownReach = target; // a mais nova (o servidor manda de novo a cada segundo)
+            reachFade = Math.min(1, reachFade + step);
+        } else {
+            reachFade = Math.max(0, reachFade - step);
+            if (reachFade == 0) {
+                shownReach = null;
+            }
+        }
+        return shownReach;
+    }
+
+    // A linha de alcance desenhada agora (também enquanto some), ou null. O ReachMarkers usa para os "+".
+    @Nullable
+    public static BuildingReachPayload shownReach() {
+        return shownReach;
+    }
+
+    // Opacidade atual da linha de alcance (0 a 1). Público para os testes.
+    public static double reachFade() {
+        return reachFade;
+    }
+
+    private static void submitReach(LevelRenderContext context, ClientLevel level, Vec3 camera,
+                                    BuildingReachPayload reach, int alpha) {
+        if (alpha <= 0) {
+            return;
+        }
+        BlockState carpet = Blocks.CARPET.white().defaultBlockState();
+        // Um grupo por distância (cada distância tem a sua cor).
+        Map<Integer, Map<BlockPos, BlockState>> byDistance = new HashMap<>();
+        for (BuildingReachPayload.Cell cell : reach.cells()) {
+            if (!level.isLoaded(new BlockPos(cell.x(), 0, cell.z()))) {
+                continue;
+            }
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell.x(), cell.z());
+            byDistance.computeIfAbsent(cell.distance(), d -> new HashMap<>()).put(new BlockPos(cell.x(), y, cell.z()), carpet);
+        }
+        byDistance.forEach((distance, carpets) ->
+                submitGhosts(context, level, camera, carpets, reachColor(distance, reach.reach()), alpha));
+    }
+
+    // A cor da linha numa distância: verde -> amarelo (metade) -> vermelho (no alcance). 0xRRGGBB.
+    public static int reachColor(int distance, int reach) {
+        double t = reach <= 0 ? 1 : Math.clamp((double) distance / reach, 0, 1);
+        int green = 0x30E040;
+        int yellow = 0xFFE030;
+        int red = 0xFF3030;
+        return t < 0.5 ? mix(green, yellow, t * 2) : mix(yellow, red, (t - 0.5) * 2);
+    }
+
+    private static int mix(int a, int b, double t) {
+        int r = (int) Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+        int g = (int) Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+        int bl = (int) Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+        return (r << 16) | (g << 8) | bl;
     }
 
     // onlyMissing = true: pula os blocos que o mundo já tem (obra pela metade).

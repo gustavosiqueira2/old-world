@@ -25,7 +25,7 @@ public class ConstructionClientGameTest implements FabricClientGameTest {
     private static final int HOUSE_Z = 6;
     private static final BlockPos CHEST_OFFSET = new BlockPos(-3, 0, 0);
 
-    private static final String HOUSE = "oldworld:e_house_modular_tst";
+    private static final String HOUSE = "oldworld:e_house_1";
 
     @Override
     public void runTest(ClientGameTestContext context) {

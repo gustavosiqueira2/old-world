@@ -16,8 +16,16 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 // construções couberem (SiteFinder.tiles). Sem arrastar, os dois cantos são iguais = uma construção só.
 //
 // link -> planta que é PARTE de outra (o campo da fazenda): o canto do prédio principal, "x,y,z"; "" = nenhum.
+//
+// blueprintId pode ser o id de um GRUPO de variações ("oldworld:e_house"): o servidor sorteia a casa de cada
+// lote com a "seed" (semente), sempre igual durante o mesmo posicionamento (BlueprintLibrary.pickVariants).
 public record CheckPlacementPayload(int villageId, String blueprintId, int x, int z, int endX, int endZ, boolean confirm,
-                                    String link) implements CustomPacketPayload {
+                                    String link, long seed) implements CustomPacketPayload {
+
+    public CheckPlacementPayload(int villageId, String blueprintId, int x, int z, int endX, int endZ, boolean confirm,
+                                 String link) {
+        this(villageId, blueprintId, x, z, endX, endZ, confirm, link, 0L);
+    }
 
     public CheckPlacementPayload(int villageId, String blueprintId, int x, int z, int endX, int endZ, boolean confirm) {
         this(villageId, blueprintId, x, z, endX, endZ, confirm, "");
@@ -39,6 +47,7 @@ public record CheckPlacementPayload(int villageId, String blueprintId, int x, in
             ByteBufCodecs.INT, CheckPlacementPayload::endZ,
             ByteBufCodecs.BOOL, CheckPlacementPayload::confirm,
             ByteBufCodecs.STRING_UTF8, CheckPlacementPayload::link,
+            ByteBufCodecs.LONG, CheckPlacementPayload::seed,
             CheckPlacementPayload::new);
 
     @Override

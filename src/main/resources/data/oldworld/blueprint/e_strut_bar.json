@@ -1,0 +1,9 @@
+{
+  "structure": "oldworld:egypt/e_strut_bar",
+  "y_offset": -1,
+  "category": "strut",
+  "level": 1,
+  "reach": 40,
+  "happiness": 1,
+  "icon": "minecraft:honey_bottle"
+}

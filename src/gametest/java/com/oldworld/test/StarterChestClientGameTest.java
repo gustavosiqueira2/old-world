@@ -1,5 +1,6 @@
 package com.oldworld.test;
 
+import com.oldworld.core.construction.Blueprint;
 import com.oldworld.core.construction.BlueprintLibrary;
 import com.oldworld.core.construction.Building;
 import com.oldworld.core.construction.BuildingPlanner;
@@ -19,8 +20,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.List;
 import java.util.Map;
 
-// TESTE AUTOMÁTICO (fundação): ao colocar o Marco da Vila, a vila já nasce com 10 de WORKFORCE (nenhuma entidade)
-// e com o material de construção do campo de trigo, da padaria, da mina e da praça; as obras começam juntas
+// TESTE AUTOMÁTICO (fundação): ao colocar o Marco da Vila, a vila já nasce com 10 de WORKFORCE (nenhuma entidade),
+// mais o das 2 casas da vila inicial (StarterVillage),
+// e com o material de construção do campo de trigo, da padaria e da mina; as obras começam juntas
 // (a conta do material deixa) e o planejador escolhe na ordem certa. Não espera construir: isso é o BuilderClientGameTest.
 // O /setblock não chama o setPlacedBy, então o teste coloca o bloco e chama o setPlacedBy na mão,
 // com o jogador como "quem colocou" (igual ao jogo faz).
@@ -46,41 +48,42 @@ public class StarterChestClientGameTest implements FabricClientGameTest {
                 GameTests.autoBuildFounding(server); // a vila nasce sem construir sozinha: liga e planeja a fundação
 
                 Village village = VillageSavedData.get(server).all().iterator().next();
-                // Workforce do marco: 10, sem nenhuma entidade de morador.
+                // Workforce do marco: 10, sem nenhuma entidade de morador, mais o das 2 casas prontas da vila
+                // inicial (StarterVillage: 2 cada).
                 System.out.println("[oldworld-test] workforce after founding: " + village.workforce());
-                if (village.workforce() != Village.FOUNDING_WORKFORCE) {
-                    throw new AssertionError("expected " + Village.FOUNDING_WORKFORCE + " workforce, got " + village.workforce());
+                int expectedWorkforce = Village.FOUNDING_WORKFORCE + village.buildings().stream()
+                        .mapToInt(b -> BlueprintLibrary.get(b.blueprintId()).map(Blueprint::workforce).orElse(0)).sum();
+                if (village.workforce() != expectedWorkforce || expectedWorkforce != Village.FOUNDING_WORKFORCE + 4) {
+                    throw new AssertionError("expected " + expectedWorkforce + " workforce, got " + village.workforce());
                 }
 
-                // Material inicial = fazenda + padaria + praça + mina (10 cada) = 40. As obras começam na hora e
+                // Material inicial = fazenda + padaria + mina (10 cada) = 30. As obras começam na hora e
                 // PAGAM o material. A mina não cabe no mundo plano do teste (o planejador pula), então sobram os 10 dela.
                 System.out.println("[oldworld-test] material left after founding: " + village.material());
                 if (village.material() != 10) {
-                    throw new AssertionError("the starter material should pay the 3 first sites and keep the mine's 10, left "
+                    throw new AssertionError("the starter material should pay the 2 first sites and keep the mine's 10, left "
                             + village.material());
                 }
 
-                // As obras já estão na fila e COMEÇADAS: a comida (fazenda e padaria) e a praça.
+                // As obras já estão na fila e COMEÇADAS: a comida (fazenda e padaria).
                 List<String> sites = village.sites().stream()
                         .map(site -> site.blueprintId() + (site.started() ? "(started)" : "(queued)")).toList();
                 System.out.println("[oldworld-test] sites after founding: " + sites);
-                if (!sites.equals(List.of("oldworld:e_fac_wheat_main(started)", "oldworld:e_fac_bread(started)",
-                        "oldworld:e_center_main_1(started)"))) {
-                    throw new AssertionError("expected the farm, the bakery and the plaza started, got " + sites);
+                if (!sites.equals(List.of("oldworld:e_fac_wheat_main(started)", "oldworld:e_fac_bread(started)"))) {
+                    throw new AssertionError("expected the farm and the bakery started, got " + sites);
                 }
 
                 // Ordem das obras (sem necessidades nesta conta): fazenda (produz o trigo) -> padaria (gasta o trigo)
-                // -> mina -> praça -> uma casa (crescer: +2 de workforce; sem limite de comida nesta conta).
-                String house = "oldworld:e_house_modular_tst";
+                // -> mina -> uma casa (crescer: +2 de workforce; sem limite de comida nesta conta).
+                String house = "oldworld:e_house_1";
                 Building field = new Building("oldworld:e_fac_wheat_main", new BlockCoord(-10, y, 10));
                 Building bakery = new Building("oldworld:e_fac_bread", new BlockCoord(-10, y, -10));
                 Building mine = new Building("oldworld:e_fac_material", new BlockCoord(30, y, 30));
-                Building plaza = new Building("oldworld:e_center_main_1", new BlockCoord(10, y, -10));
                 List<String> order = List.of(plan(List.of()), plan(List.of(field)), plan(List.of(field, bakery)),
-                        plan(List.of(field, bakery, mine)), plan(List.of(field, bakery, mine, plaza)));
+                        plan(List.of(field, bakery, mine)));
                 System.out.println("[oldworld-test] planner order: " + order);
                 List<String> expected = List.of("oldworld:e_fac_wheat_main", "oldworld:e_fac_bread",
-                        "oldworld:e_fac_material", "oldworld:e_center_main_1", house);
+                        "oldworld:e_fac_material", house);
                 if (!order.equals(expected)) {
                     throw new AssertionError("wrong build order: " + order);
                 }

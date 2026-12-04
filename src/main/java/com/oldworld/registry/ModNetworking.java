@@ -3,21 +3,25 @@ package com.oldworld.registry;
 import com.oldworld.core.economy.ProductionRecipe;
 import com.oldworld.core.construction.BlueprintLibrary;
 import com.oldworld.core.construction.Blueprint;
-import com.oldworld.core.construction.BuildRules;
 import com.oldworld.network.BlueprintCatalogPayload;
 import com.oldworld.network.BuildingInfoPayload;
 import com.oldworld.network.CancelConstructionPayload;
+import com.oldworld.network.RestyleBuildingPayload;
 import com.oldworld.network.CheckPlacementPayload;
 import com.oldworld.network.PlaceRoadPayload;
 import com.oldworld.network.BlueprintPreviewPayload;
 import com.oldworld.network.RequestBlueprintPreviewPayload;
 import com.oldworld.network.SurroundRoadPayload;
+import com.oldworld.network.DeleteRoadPayload;
+import com.oldworld.network.BuildingReachPayload;
+import com.oldworld.core.village.RoadReach;
 import com.oldworld.network.RoadResultPayload;
 import com.oldworld.core.village.Road;
 import com.oldworld.core.village.RoadType;
 import com.oldworld.world.Roads;
 import com.oldworld.network.PlacementResultPayload;
 import com.oldworld.world.SiteFinder;
+import com.oldworld.world.VillageBuffs;
 import com.oldworld.network.RequestBlueprintCatalogPayload;
 import com.oldworld.network.RequestBuildingInfoPayload;
 import net.minecraft.server.MinecraftServer;
@@ -27,6 +31,7 @@ import com.oldworld.network.RequestVillageBuildingsPayload;
 import com.oldworld.core.need.NeedType;
 import com.oldworld.world.FoodBalance;
 import com.oldworld.core.construction.Building;
+import com.oldworld.core.construction.BuildingCategory;
 import com.oldworld.core.construction.ConstructionSite;
 import com.oldworld.core.construction.Workplace;
 import com.oldworld.core.work.WorkplaceState;
@@ -34,6 +39,7 @@ import com.oldworld.world.Workplaces;
 import com.oldworld.core.village.Village;
 import com.oldworld.core.work.TaskType;
 import com.oldworld.network.OpenVillageViewPayload;
+import com.oldworld.network.OpenDialoguePayload;
 import com.oldworld.network.RequestOpenVillageViewPayload;
 import com.oldworld.network.RequestVillageInventoryPayload;
 import com.oldworld.network.RequestVillageSummaryPayload;
@@ -58,9 +64,11 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // Registra os pacotes de rede do mod e o que o SERVIDOR faz quando recebe cada pedido.
 // Todo pacote precisa ser registrado nos DOIS lados (servidor e cliente), por isso fica no código comum.
@@ -71,6 +79,7 @@ public final class ModNetworking {
     public static void initialize() {
         // clientbound = do servidor para o cliente.
         PayloadTypeRegistry.clientboundPlay().register(OpenVillageViewPayload.TYPE, OpenVillageViewPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenDialoguePayload.TYPE, OpenDialoguePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VillageInventoryPayload.TYPE, VillageInventoryPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VillageTasksPayload.TYPE, VillageTasksPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VillageSummaryPayload.TYPE, VillageSummaryPayload.STREAM_CODEC);
@@ -89,17 +98,21 @@ public final class ModNetworking {
         PayloadTypeRegistry.serverboundPlay().register(RequestBlueprintCatalogPayload.TYPE, RequestBlueprintCatalogPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CheckPlacementPayload.TYPE, CheckPlacementPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CancelConstructionPayload.TYPE, CancelConstructionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RestyleBuildingPayload.TYPE, RestyleBuildingPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlaceRoadPayload.TYPE, PlaceRoadPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SurroundRoadPayload.TYPE, SurroundRoadPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DeleteRoadPayload.TYPE, DeleteRoadPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(BuildingReachPayload.TYPE, BuildingReachPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RoadResultPayload.TYPE, RoadResultPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestBlueprintPreviewPayload.TYPE, RequestBlueprintPreviewPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BlueprintPreviewPayload.TYPE, BlueprintPreviewPayload.STREAM_CODEC);
 
         // As informações de uma planta (painel do canto inferior direito enquanto posiciona).
+        // Grupo de variações (as casas): os dados da primeira, que valem para todas; a resposta vai com o id pedido.
         ServerPlayNetworking.registerGlobalReceiver(RequestBlueprintPreviewPayload.TYPE, (payload, context) ->
-                BlueprintLibrary.get(payload.blueprintId()).ifPresent(blueprint -> {
+                BlueprintLibrary.variants(payload.blueprintId()).stream().findFirst().ifPresent(blueprint -> {
                     Workplace workplace = blueprint.workplace();
-                    ServerPlayNetworking.send(context.player(), new BlueprintPreviewPayload(blueprint.id(),
+                    ServerPlayNetworking.send(context.player(), new BlueprintPreviewPayload(payload.blueprintId(),
                             blueprint.category().id(), blueprint.material(), blueprint.workforce(),
                             workplace == null ? 0 : workplace.workers(),
                             workplace == null ? "" : workplace.profession()));
@@ -111,6 +124,9 @@ public final class ModNetworking {
                     BuildingInfoPayload info = buildingInfo(context.server(), village, payload);
                     if (info != null) {
                         ServerPlayNetworking.send(context.player(), info);
+                        // Construção com alcance (o mercado): a linha pelas ruas vai junto.
+                        reachOf(context.server(), village, payload).ifPresent(reach ->
+                                ServerPlayNetworking.send(context.player(), reach));
                     }
                 }));
 
@@ -122,7 +138,7 @@ public final class ModNetworking {
                                 new BlueprintCatalogPayload(village.id(), blueprintCatalog(context.server(), village)))));
 
         // H6.3: o jogador está escolhendo o lugar de uma planta. Confere com as MESMAS regras da vila
-        // (SiteFinder.checkSpot e BuildRules) e responde com o fantasma na altura do chão e o motivo.
+        // (SiteFinder.checkSpot) e responde com o fantasma na altura do chão e o motivo.
         // No clique de confirmação, confere de novo (nunca confia no que o cliente achou).
         ServerPlayNetworking.registerGlobalReceiver(CheckPlacementPayload.TYPE, (payload, context) ->
                 VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
@@ -138,14 +154,15 @@ public final class ModNetworking {
                         BlockCoord link = parseLink(payload.link());
                         for (TileCheck tile : placementTiles(context.server(), village, payload)) {
                             TileCheck again = checkTile(context.server(), village, tile.blueprint(), tile.x(), tile.z(),
-                                    tile.rotation(), existingIds(village));
+                                    tile.rotation());
                             // Campo da fazenda: confere de novo a fazenda, a vaga e se encosta (os anteriores já contam).
                             boolean partOk = !tile.blueprint().isPart() || tile.problem().isEmpty()
                                     && partProblem(village, tile.blueprint(), link, 0).isEmpty()
                                     && connectedNow(context.server(), village, tile, link);
                             if (again != null && again.problem().isEmpty() && partOk) {
+                                // A variação sorteada deste lote (a mesma que o fantasma mostrou).
                                 ConstructionSite site = VillageSavedData.get(context.server()).startConstruction(village,
-                                        payload.blueprintId(), new BlockCoord(again.x(), again.shape().y(), again.z()),
+                                        tile.blueprint().id(), new BlockCoord(again.x(), again.shape().y(), again.z()),
                                         ConstructionSite.REASON_PLAYER, again.rotation(), null);
                                 if (tile.blueprint().isPart()) {
                                     site.setLinkedTo(link); // o campo fica ligado à fazenda
@@ -156,15 +173,16 @@ public final class ModNetworking {
                         }
                         if (placed > 0) {
                             VillageWork.schedule(context.server(), village); // já confere o material, sem esperar
+                            // Grupo de variações: o nome do grupo ("Casa"), não o de cada variação.
                             Component name = Component.translatable(
-                                    BlueprintLibrary.get(payload.blueprintId()).orElseThrow().nameKey());
+                                    BlueprintLibrary.variants(payload.blueprintId()).getFirst().nameKey());
                             context.player().sendOverlayMessage(placed == 1
                                     ? Component.translatable("message.oldworld.placement.accepted", name)
                                     : Component.translatable("message.oldworld.placement.accepted_many", placed, name));
                         }
                     }
                     ServerPlayNetworking.send(context.player(), new PlacementResultPayload(result.villageId(),
-                            result.tiles(), result.minX(), result.minZ(), result.maxX(), result.maxZ(),
+                            result.blueprintId(), result.tiles(), result.minX(), result.minZ(), result.maxX(), result.maxZ(),
                             payload.confirm(), placed));
                 }));
 
@@ -209,6 +227,23 @@ public final class ModNetworking {
                             : Component.translatable("message.oldworld.road.surround_failed"));
                 }));
 
+        // RUAS: apagar um trecho (botão "Apagar rua" no painel do trecho selecionado).
+        ServerPlayNetworking.registerGlobalReceiver(DeleteRoadPayload.TYPE, (payload, context) ->
+                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
+                    ServerLevel level = VillageWork.levelOf(context.server(), village);
+                    if (level == null) {
+                        return;
+                    }
+                    Optional<Road> road = village.roads().stream()
+                            .filter(r -> r.minX() == payload.minX() && r.minZ() == payload.minZ()
+                                    && r.maxX() == payload.maxX() && r.maxZ() == payload.maxZ())
+                            .findFirst();
+                    if (road.isPresent() && Roads.remove(level, village, road.get())) {
+                        context.player().sendOverlayMessage(Component.translatable("message.oldworld.road.deleted",
+                                road.get().length()));
+                    }
+                }));
+
         // H6.4: cancelar uma obra pedida pelo jogador que ainda não começou (botão no painel de informações).
         ServerPlayNetworking.registerGlobalReceiver(CancelConstructionPayload.TYPE, (payload, context) ->
                 VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
@@ -226,6 +261,23 @@ public final class ModNetworking {
                         context.player().sendOverlayMessage(
                                 Component.translatable("message.oldworld.cannot_cancel", name));
                     }
+                }));
+
+        // O PINCEL do painel: a casa pronta troca para o próximo modelo do grupo, na hora e de graça.
+        ServerPlayNetworking.registerGlobalReceiver(RestyleBuildingPayload.TYPE, (payload, context) ->
+                VillageSavedData.get(context.server()).findById(payload.villageId()).ifPresent(village -> {
+                    Building building = village.findBuilding(payload.buildingId());
+                    Blueprint next = building == null ? null
+                            : BlueprintLibrary.nextVariant(building.blueprintId()).orElse(null);
+                    ServerLevel level = VillageWork.levelOf(context.server(), village);
+                    if (building == null || next == null || level == null
+                            || !VillageWork.restyle(level, VillageSavedData.get(context.server()), village, building, next)) {
+                        context.player().sendOverlayMessage(Component.translatable("message.oldworld.cannot_restyle"));
+                        return;
+                    }
+                    List<Blueprint> variants = BlueprintLibrary.variants(next.choiceId());
+                    context.player().sendOverlayMessage(Component.translatable("message.oldworld.restyled",
+                            Component.translatable(next.nameKey()), variants.indexOf(next) + 1, variants.size()));
                 }));
 
         // Formato das construções (destaque ao passar o mouse na visão isométrica).
@@ -253,7 +305,9 @@ public final class ModNetworking {
                             report.type() == NeedType.FOOD ? foodBalance : VillageSummaryPayload.NeedInfo.NO_BALANCE))
                     .toList();
             ServerPlayNetworking.send(context.player(),
-                    new VillageSummaryPayload(village.id(), village.name(), village.workforce(), needs, village.material()));
+                    new VillageSummaryPayload(village.id(), village.name(), village.workforce(), needs, village.material(),
+                            VillageBuffs.happiness(context.server(), village), village.usedWorkforce(),
+                            VillageWork.understaffed(context.server(), village)));
         });
 
         // Atalho V: o SERVIDOR procura a vila onde o jogador está. Se achar, manda abrir a visão
@@ -369,22 +423,71 @@ public final class ModNetworking {
 
     // Junta tudo o que dá para mostrar sobre a construção (obra ou prédio pronto). null = não existe mais.
     @Nullable
+    // O ALCANCE pelas ruas da construção pedida (só plantas com "reach"): anda pelas ruas a partir das que
+    // encostam no lote dela (RoadReach). Vazio = a planta não tem alcance.
+    private static Optional<BuildingReachPayload> reachOf(MinecraftServer server, Village village,
+                                                          RequestBuildingInfoPayload request) {
+        ConstructionSite site = request.site() ? village.findSiteOf(request.buildingId()) : null;
+        Building building = request.site() ? null : village.findBuilding(request.buildingId());
+        if (site == null && building == null) {
+            return Optional.empty();
+        }
+        String blueprintId = site != null ? site.blueprintId() : building.blueprintId();
+        BlockCoord origin = site != null ? site.origin() : building.origin();
+        int rotation = site != null ? site.rotation() : building.rotation();
+        int reach = BlueprintLibrary.get(blueprintId).map(Blueprint::reach).orElse(0);
+        if (reach <= 0) {
+            return Optional.empty();
+        }
+        return SiteFinder.chainArea(server, blueprintId, rotation).map(area -> {
+            List<RoadReach.Cell> reached = VillageBuffs.reached(server, village, blueprintId, origin, rotation, reach);
+            List<BuildingReachPayload.Cell> cells = reached.stream()
+                    .map(c -> new BuildingReachPayload.Cell(c.x(), c.z(), c.distance())).toList();
+            return new BuildingReachPayload(village.id(), request.buildingId(), request.site(), reach, cells,
+                    affectedBy(server, village, reached));
+        });
+    }
+
+    // As CASAS (prontas e obras) que a linha de alcance alcança: a rua em frente a elas foi alcançada.
+    // (O mercado e o bar têm alcance, e o efeito deles é nas casas.)
+    private static List<BuildingReachPayload.Target> affectedBy(MinecraftServer server, Village village,
+                                                                List<RoadReach.Cell> reached) {
+        List<BuildingReachPayload.Target> affected = new ArrayList<>();
+        if (reached.isEmpty()) {
+            return affected;
+        }
+        for (Building building : village.buildings()) {
+            if (isHouseInReach(server, village, reached, building.blueprintId(), building.origin(), building.rotation())) {
+                affected.add(new BuildingReachPayload.Target(building.id(), false));
+            }
+        }
+        for (ConstructionSite site : village.sites()) {
+            if (isHouseInReach(server, village, reached, site.blueprintId(), site.origin(), site.rotation())) {
+                affected.add(new BuildingReachPayload.Target(site.buildingId(), true));
+            }
+        }
+        return affected;
+    }
+
+    private static boolean isHouseInReach(MinecraftServer server, Village village, List<RoadReach.Cell> reached,
+                                          String blueprintId, BlockCoord origin, int rotation) {
+        return VillageBuffs.isHouseInReach(server, village, reached, blueprintId, origin, rotation);
+    }
+
     private static BuildingInfoPayload buildingInfo(MinecraftServer server, Village village, RequestBuildingInfoPayload request) {
         ServerLevel level = VillageWork.levelOf(server, village);
         if (level == null) {
             return null;
         }
-        BlockCoord origin = new BlockCoord(request.x(), request.y(), request.z());
-        String blueprintId = request.blueprintId();
-        ConstructionSite site = village.sites().stream()
-                .filter(s -> s.blueprintId().equals(blueprintId) && s.origin().equals(origin))
-                .findFirst().orElse(null);
-        Building building = village.buildings().stream()
-                .filter(b -> b.blueprintId().equals(blueprintId) && b.origin().equals(origin))
-                .findFirst().orElse(null);
+        // Pelo NÚMERO do prédio: a obra (site) ou o prédio pronto. Na melhoria, os dois têm o mesmo número.
+        ConstructionSite site = request.site() ? village.findSiteOf(request.buildingId()) : null;
+        Building building = request.site() ? null : village.findBuilding(request.buildingId());
         if (site == null && building == null) {
             return null;
         }
+        BlockCoord origin = site != null ? site.origin() : building.origin();
+        String blueprintId = site != null ? site.blueprintId() : building.blueprintId();
+        int buildingId = request.buildingId();
         Blueprint blueprint = BlueprintLibrary.get(blueprintId).orElse(null);
         var plan = ConstructionPlans.get(server, blueprintId);
         int buildingLevel = blueprint != null ? blueprint.level() : 1;
@@ -402,7 +505,8 @@ public final class ModNetworking {
                     site.started() ? site.status() : "queued", site.missing(),
                     site.progress(), plan.map(p -> p.clearOrder().size()).orElse(0),
                     plan.map(p -> p.buildOrder().size()).orElse(0), 0,
-                    workers, 1, "", Map.of(), Map.of(), workforce, fieldsInfo(server, village, blueprint, origin));
+                    workers, 1, "", Map.of(), Map.of(), workforce, fieldsInfo(server, village, blueprint, origin), "",
+                    buildingId);
         }
 
         // Prédio pronto: se for local de trabalho, o workforce nele, a receita e o progresso.
@@ -434,7 +538,8 @@ public final class ModNetworking {
         return new BuildingInfoPayload(village.id(), blueprintId, origin.x(), origin.y(), origin.z(), false,
                 buildingLevel, category, upgradeTo, "", priority, status, missing, progress, 0, 0, cycleTicks,
                 workers, workplace != null ? workplace.workers() : 0, workplace != null ? workplace.profession() : "",
-                inputs, outputs, workforce, fieldsInfo(server, village, blueprint, origin));
+                inputs, outputs, workforce, fieldsInfo(server, village, blueprint, origin),
+                BlueprintLibrary.nextVariant(blueprintId).map(Blueprint::id).orElse(""), buildingId);
     }
 
     // Os campos ligados ao prédio (a fazenda), para o painel mostrar "Campos: N/20" e o botão de plantar.
@@ -491,24 +596,24 @@ public final class ModNetworking {
     // O formato de cada prédio pronto e de cada obra (as obras primeiro: numa melhoria, a obra e o
     // prédio antigo ocupam o mesmo lugar, e o destaque deve mostrar a obra).
     // As plantas de nível 1 com nome no padrão (cultura)_(função)_(nome), em ordem de categoria
-    // (casa, trabalho, centro) e depois de id. Planta cujo .nbt não carrega fica de fora.
-    // Cada uma diz se a vila pode tê-la agora (BuildRules: hoje, só um centro por vila).
+    // (casa, trabalho, estrutura...) e depois de id. Planta cujo .nbt não carrega fica de fora.
     private static List<BlueprintCatalogPayload.Entry> blueprintCatalog(MinecraftServer server, Village village) {
-        // O que a vila já tem: prédios prontos e obras (as obras também contam, para não pedir duas praças).
-        List<String> existing = new ArrayList<>();
-        village.buildings().forEach(building -> existing.add(building.blueprintId()));
-        village.sites().forEach(site -> existing.add(site.blueprintId()));
         List<BlueprintCatalogPayload.Entry> entries = new ArrayList<>();
+        // Um GRUPO de variações vira um botão só (o id do grupo); os dados vêm da primeira variação.
+        Set<String> seen = new HashSet<>();
         BlueprintLibrary.all().stream()
                 .filter(blueprint -> blueprint.level() == 1 && blueprint.namingProblem() == null && !blueprint.isPart())
+                // O centro nasce com a vila (StarterVillage): o jogador não escolhe no menu.
+                .filter(blueprint -> blueprint.category() != BuildingCategory.CENTER)
                 .sorted(Comparator.comparing((Blueprint blueprint) -> blueprint.category().ordinal())
-                        .thenComparing(Blueprint::id))
+                        .thenComparing(Blueprint::choiceId).thenComparing(Blueprint::id))
+                .filter(blueprint -> seen.add(blueprint.choiceId()))
                 .forEach(blueprint -> ConstructionPlans.get(server, blueprint.id()).ifPresent(plan -> {
-                    BuildRules.Blocked blocked = BuildRules.blockReason(blueprint, existing, BlueprintLibrary::get);
-                    entries.add(new BlueprintCatalogPayload.Entry(blueprint.id(), blueprint.category().id(),
+                    List<String> variants = BlueprintLibrary.variants(blueprint.choiceId()).stream()
+                            .map(Blueprint::id).toList();
+                    entries.add(new BlueprintCatalogPayload.Entry(blueprint.choiceId(), blueprint.category().id(),
                             plan.size().getX(), plan.size().getY(), plan.size().getZ(), blueprint.material(),
-                            blocked == null ? "" : blocked.code(), blocked == null ? "" : blocked.blockingId(),
-                            blueprint.modular(), iconOf(blueprint)));
+                            blueprint.modular(), iconOf(blueprint), variants));
                 }));
         return entries;
     }
@@ -523,7 +628,6 @@ public final class ModNetworking {
         }
         return switch (blueprint.category()) {
             case HOUSE -> "minecraft:oak_door";
-            case CENTER -> "minecraft:bell";
             case STRUT -> "minecraft:barrel";
             case STORAGE -> "minecraft:chest";
             default -> "minecraft:bricks";
@@ -535,14 +639,6 @@ public final class ModNetworking {
     // Um lote conferido: o canto, o giro, o fantasma (com a altura do chão) e o motivo ("" = pode).
     private record TileCheck(Blueprint blueprint, int x, int z, int rotation, VillageBuildingsPayload.Shape shape,
                              String problem) {
-    }
-
-    // O que a vila já tem (para a regra "um centro só"): prédios prontos e obras.
-    private static List<String> existingIds(Village village) {
-        List<String> existing = new ArrayList<>();
-        village.buildings().forEach(building -> existing.add(building.blueprintId()));
-        village.sites().forEach(site -> existing.add(site.blueprintId()));
-        return existing;
     }
 
     private static @Nullable PlacementResultPayload checkPlacement(MinecraftServer server, Village village,
@@ -565,7 +661,8 @@ public final class ModNetworking {
             maxZ = Math.max(maxZ, shape.z() + shape.sizeZ());
             result.add(new PlacementResultPayload.Tile(shape, tile.problem()));
         }
-        return new PlacementResultPayload(village.id(), result, minX, minZ, maxX, maxZ, payload.confirm(), 0);
+        return new PlacementResultPayload(village.id(), payload.blueprintId(), result, minX, minZ, maxX, maxZ,
+                payload.confirm(), 0);
     }
 
     // Os lotes do pedido, já conferidos. O canto que o cliente manda é o do fantasma SEM giro, centrado no
@@ -573,8 +670,11 @@ public final class ModNetworking {
     //  - Perto de uma RUA: a construção gira e encosta nela (SiteFinder.alignToRoad). Arrastando, os lotes
     //    seguem AO LONGO da rua, colados (modulares) ou com o caminho entre eles.
     //  - Longe das ruas: sem giro; arrastando, enche a área em grade (SiteFinder.tiles), como antes.
+    // GRUPO de variações (as casas): cada lote recebe uma variação sorteada (BlueprintLibrary.pickVariants). As
+    // variações têm o mesmo tamanho, então a conta dos lotes usa a primeira delas.
     private static List<TileCheck> placementTiles(MinecraftServer server, Village village, CheckPlacementPayload payload) {
-        Blueprint blueprint = BlueprintLibrary.get(payload.blueprintId()).orElse(null);
+        List<Blueprint> variants = BlueprintLibrary.variants(payload.blueprintId());
+        Blueprint blueprint = variants.isEmpty() ? null : variants.getFirst();
         ServerLevel level = VillageWork.levelOf(server, village);
         Optional<ConstructionPlans.Plan> base = blueprint == null ? Optional.empty()
                 : ConstructionPlans.get(server, blueprint.id());
@@ -621,17 +721,22 @@ public final class ModNetworking {
                 corners.add(new int[]{corner[0], corner[1], 0});
             }
         }
-        // As construções da área que podem entram na conta da regra "um centro só": só a primeira praça pode.
-        List<String> existing = existingIds(village);
         List<TileCheck> tiles = new ArrayList<>();
         BlockCoord link = blueprint.isPart() ? parseLink(payload.link()) : null;
+        // O sorteio usa a distância até o PRIMEIRO lote (enquanto o jogador arrasta, cada lote mantém a casa)
+        // e evita repetir a casa dos 2 lotes anteriores e das 2 últimas casas da vila.
+        List<int[]> offsets = new ArrayList<>();
         for (int[] corner : corners) {
-            TileCheck tile = checkTile(server, village, blueprint, corner[0], corner[1], corner[2], existing);
+            offsets.add(new int[]{corner[0] - corners.getFirst()[0], corner[1] - corners.getFirst()[1]});
+        }
+        List<Blueprint> picked = BlueprintLibrary.pickVariants(variants, payload.seed(), offsets,
+                BlueprintLibrary.recentOfGroup(village, payload.blueprintId()));
+        for (int t = 0; t < corners.size(); t++) {
+            int[] corner = corners.get(t);
+            Blueprint variant = picked.get(t);
+            TileCheck tile = checkTile(server, village, variant, corner[0], corner[1], corner[2]);
             if (tile == null) {
                 return List.of();
-            }
-            if (tile.problem().isEmpty() && !blueprint.isPart()) {
-                existing.add(blueprint.id());
             }
             tiles.add(tile);
         }
@@ -709,27 +814,22 @@ public final class ModNetworking {
         }
     }
 
-    // Confere UM lote (canto e giro): terreno, regra da vila e se a planta pode ser escolhida.
+    // Confere UM lote (canto e giro): terreno e se a planta pode ser escolhida.
     private static @Nullable TileCheck checkTile(MinecraftServer server, Village village, Blueprint blueprint,
-                                                 int x, int z, int rotation, List<String> existing) {
+                                                 int x, int z, int rotation) {
         ServerLevel level = VillageWork.levelOf(server, village);
         if (level == null) {
             return null;
         }
         SiteFinder.Spot spot = SiteFinder.checkSpot(level, village, blueprint, x, z, rotation);
         Optional<VillageBuildingsPayload.Shape> shape = shapeOf(server, blueprint.id(), new BlockCoord(x, spot.y(), z),
-                true, rotation);
+                true, rotation, 0, true);
         if (shape.isEmpty()) {
             return null;
         }
-        // Ordem dos motivos: planta que o jogador não pode escolher, regra da vila (um centro só), terreno.
-        String problem;
-        if (blueprint.level() != 1 || blueprint.namingProblem() != null) {
-            problem = "invalid";
-        } else {
-            BuildRules.Blocked blocked = BuildRules.blockReason(blueprint, existing, BlueprintLibrary::get);
-            problem = blocked != null ? blocked.code() : spot.ok() ? "" : spot.problem();
-        }
+        // Ordem dos motivos: planta que o jogador não pode escolher, depois o terreno.
+        String problem = blueprint.level() != 1 || blueprint.namingProblem() != null ? "invalid"
+                : spot.ok() ? "" : spot.problem();
         return new TileCheck(blueprint, x, z, rotation, shape.get(), problem);
     }
 
@@ -739,17 +839,22 @@ public final class ModNetworking {
     // Obras vão COM os blocos (o cliente desenha o fantasma do que falta, H6.4); prédios prontos, só os bits.
     private static List<VillageBuildingsPayload.Shape> buildingShapes(MinecraftServer server, Village village) {
         List<VillageBuildingsPayload.Shape> shapes = new ArrayList<>();
-        village.sites().forEach(site -> shapeOf(server, site.blueprintId(), site.origin(), true, site.rotation())
-                .ifPresent(shapes::add));
-        village.buildings().forEach(building ->
-                shapeOf(server, building.blueprintId(), building.origin(), false, building.rotation()).ifPresent(shapes::add));
+        village.sites().forEach(site -> shapeOf(server, site.blueprintId(), site.origin(), true, site.rotation(),
+                site.buildingId(), true).ifPresent(shapes::add));
+        village.buildings().forEach(building -> shapeOf(server, building.blueprintId(), building.origin(), false,
+                building.rotation(), building.id(), false).ifPresent(shapes::add));
+        // Os trechos de rua vão DEPOIS das construções (o mouse em cima de uma construção acha ela primeiro).
+        ServerLevel level = VillageWork.levelOf(server, village);
+        if (level != null) {
+            village.roads().forEach(road -> Roads.shapeOf(level, road).ifPresent(shapes::add));
+        }
         return shapes;
     }
 
     // O formato de uma planta com o canto em "origin". withStates = manda também o bloco de cada posição.
     private static Optional<VillageBuildingsPayload.Shape> shapeOf(MinecraftServer server, String blueprintId,
                                                                    BlockCoord origin, boolean withStates,
-                                                                   int rotation) {
+                                                                   int rotation, int buildingId, boolean site) {
         return ConstructionPlans.get(server, blueprintId, rotation).map(plan -> {
             int sx = plan.size().getX();
             int sy = plan.size().getY();
@@ -773,7 +878,8 @@ public final class ModNetworking {
                     }
                 }
             }
-            return new VillageBuildingsPayload.Shape(blueprintId, origin.x(), origin.y(), origin.z(), sx, sy, sz, solid, states);
+            return new VillageBuildingsPayload.Shape(blueprintId, origin.x(), origin.y(), origin.z(), sx, sy, sz, solid,
+                    states, buildingId, site);
         });
     }
 }

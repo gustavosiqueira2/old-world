@@ -14,10 +14,20 @@ import com.oldworld.core.village.BlockCoord;
 // A vila precisa lembrar dos prédios prontos para saber o que dá para MELHORAR:
 // a melhoria é uma obra nova (a planta do próximo nível) no mesmo lugar.
 //  linkedTo    -> PARTE de outro prédio (ex.: um campo da fazenda): o canto do prédio principal; null = não é
-public record Building(String blueprintId, BlockCoord origin, int rotation, @Nullable BlockCoord linkedTo) {
+//  id          -> o NÚMERO DE IDENTIDADE do prédio na vila (1, 2, 3...). NUNCA muda: nem com a melhoria de
+//                 nível, nem com o pincel (que trocam a planta), nem ao salvar e reabrir. Quem precisa apontar
+//                 para um prédio (local de trabalho; no futuro, a casa de um NPC) guarda este número, e não o
+//                 objeto nem a planta. 0 = ainda sem número (a Village dá um ao registrar o prédio).
+//                 A obra que constrói o prédio já tem o número dele (ConstructionSite.buildingId).
+public record Building(String blueprintId, BlockCoord origin, int rotation, @Nullable BlockCoord linkedTo, int id) {
 
     public Building {
         rotation = Math.floorMod(rotation, 4);
+    }
+
+    // Sem número ainda (a Village dá um quando o prédio entra na vila).
+    public Building(String blueprintId, BlockCoord origin, int rotation, @Nullable BlockCoord linkedTo) {
+        this(blueprintId, origin, rotation, linkedTo, 0);
     }
 
     public Building(String blueprintId, BlockCoord origin, int rotation) {
@@ -29,9 +39,25 @@ public record Building(String blueprintId, BlockCoord origin, int rotation, @Nul
         this(blueprintId, origin, 0, null);
     }
 
-    // A chave da TAREFA de trabalho deste prédio (H5.2), se ele for um local de trabalho:
-    // "work:oldworld:e_fac_bread@10,64,-3". Também guarda o estado do local (Village.workplaces).
+    // O mesmo prédio com o número dado.
+    public Building withId(int newId) {
+        return new Building(blueprintId, origin, rotation, linkedTo, newId);
+    }
+
+    // O MESMO prédio (mesmo número, canto e giro) seguindo outra planta (o pincel).
+    public Building withBlueprint(String newBlueprintId) {
+        return new Building(newBlueprintId, origin, rotation, linkedTo, id);
+    }
+
+    // A chave da TAREFA de trabalho deste prédio (H5.2), se ele for um local de trabalho: "work:#12".
+    // Também guarda o estado do local (Village.workplaces). Usa o número, então a melhoria de nível não
+    // perde a prioridade nem o progresso do local.
     public String workKey() {
+        return "work:#" + id;
+    }
+
+    // A chave ANTIGA (antes do número): "work:oldworld:e_fac_bread@10,64,-3". Só para migrar saves.
+    public String legacyWorkKey() {
         return "work:" + blueprintId + "@" + origin.x() + "," + origin.y() + "," + origin.z();
     }
 

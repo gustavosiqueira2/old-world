@@ -36,5 +36,6 @@ public class ModModelProvider extends FabricModelProvider {
         items.generateFlatItem(ModItems.GOLD_COIN, ModelTemplates.FLAT_ITEM);
         // FLAT_HANDHELD_ITEM: segurado como ferramenta (inclinado na mão), igual a um graveto.
         items.generateFlatItem(ModItems.CHEST_MARKER, ModelTemplates.FLAT_HANDHELD_ITEM);
+        items.generateFlatItem(ModItems.NPC_SPAWN_EGG, ModelTemplates.FLAT_ITEM); // textura própria em textures/item
     }
 }

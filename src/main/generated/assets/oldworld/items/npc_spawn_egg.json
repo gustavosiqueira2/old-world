@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "oldworld:item/npc_spawn_egg"
+  }
+}

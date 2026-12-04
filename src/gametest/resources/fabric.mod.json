@@ -11,11 +11,18 @@
 			"com.oldworld.test.ConstructionClientGameTest",
 			"com.oldworld.test.NeedsClientGameTest",
 			"com.oldworld.test.StarterChestClientGameTest",
+			"com.oldworld.test.StarterVillageClientGameTest",
+			"com.oldworld.test.HappinessClientGameTest",
 			"com.oldworld.test.BuilderClientGameTest",
 			"com.oldworld.test.WorkplaceClientGameTest",
 			"com.oldworld.test.PlannerClientGameTest",
 			"com.oldworld.test.WorkforceClientGameTest",
 			"com.oldworld.test.HighlightClientGameTest",
+			"com.oldworld.test.RestyleClientGameTest",
+			"com.oldworld.test.RoadClusterClientGameTest",
+			"com.oldworld.test.ReachClientGameTest",
+			"com.oldworld.test.HudClientGameTest",
+			"com.oldworld.test.StockClientGameTest",
 			"com.oldworld.test.CatalogClientGameTest",
 			"com.oldworld.test.CameraClientGameTest",
 			"com.oldworld.test.SettingsClientGameTest",
@@ -27,7 +34,9 @@
 			"com.oldworld.test.MineClientGameTest",
 			"com.oldworld.test.FarmClientGameTest",
 			"com.oldworld.test.PlayerOrderClientGameTest",
-			"com.oldworld.test.SpeedProbeClientGameTest"
+			"com.oldworld.test.DialogueClientGameTest",
+			"com.oldworld.test.SpeedProbeClientGameTest",
+			"com.oldworld.test.FpsProbeClientGameTest"
 		]
 	},
 	"mixins": [

@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -45,6 +47,13 @@ public final class ModRegistry {
         registerItem(name, new Item.Properties().useBlockDescriptionPrefix(),
                 itemProperties -> new BlockItem(block, itemProperties));
         return block;
+    }
+
+    // Registra um tipo de entidade (um mob, como o NPC). O builder diz o tamanho e a categoria;
+    // build(key) precisa da chave do registro, como as Properties dos blocos precisam do setId.
+    public static <T extends Entity> EntityType<T> registerEntity(String name, EntityType.Builder<T> builder) {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
     }
 
     // Registra um item comum (sem bloco), como as moedas.

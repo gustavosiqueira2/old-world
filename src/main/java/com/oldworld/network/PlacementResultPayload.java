@@ -11,12 +11,14 @@ import java.util.List;
 // PACOTE DE REDE (servidor -> cliente), H6.3: a resposta do CheckPlacementPayload.
 //  tiles   -> cada construção da área (uma só, sem arrastar): o FANTASMA no lugar conferido, com a altura
 //             do chão, e o motivo de não poder ("outside", "occupied", "water", "uneven", "unloaded",
-//             "center_exists", "invalid"; "" = pode)
+//             "invalid"; "" = pode)
 //  minX, minZ, maxX, maxZ -> o retângulo da área selecionada no chão (max excluso), para desenhar
 //  confirm -> é a resposta de uma confirmação (e não só do mouse andando)?
 //  placed  -> na confirmação: quantas obras foram criadas (as que podiam; as outras são puladas)
-public record PlacementResultPayload(int villageId, List<Tile> tiles, int minX, int minZ, int maxX, int maxZ,
-                                     boolean confirm, int placed) implements CustomPacketPayload {
+//  blueprintId -> o que o cliente PEDIU (a planta ou o grupo, ex.: "oldworld:e_house"). Cada lote diz a
+//                 variação sorteada no próprio fantasma (shape().blueprintId(), ex.: "oldworld:e_house_4").
+public record PlacementResultPayload(int villageId, String blueprintId, List<Tile> tiles, int minX, int minZ,
+                                     int maxX, int maxZ, boolean confirm, int placed) implements CustomPacketPayload {
 
     public record Tile(VillageBuildingsPayload.Shape shape, String problem) {
         public boolean ok() {
@@ -52,6 +54,7 @@ public record PlacementResultPayload(int villageId, List<Tile> tiles, int minX, 
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PlacementResultPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, PlacementResultPayload::villageId,
+            ByteBufCodecs.STRING_UTF8, PlacementResultPayload::blueprintId,
             Tile.STREAM_CODEC.apply(ByteBufCodecs.list()), PlacementResultPayload::tiles,
             ByteBufCodecs.INT, PlacementResultPayload::minX,
             ByteBufCodecs.INT, PlacementResultPayload::minZ,

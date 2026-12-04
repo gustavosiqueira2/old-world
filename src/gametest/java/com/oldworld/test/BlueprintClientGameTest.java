@@ -27,13 +27,13 @@ public class BlueprintClientGameTest implements FabricClientGameTest {
             int y = world.getServer().computeOnServer(server ->
                     server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 5));
             // y + 1: a planta tem y_offset -1 (o piso desce um bloco), então o canto fica em y.
-            world.getServer().runCommand("village build oldworld:e_house_modular_tst 0 " + (y + 1) + " 5");
+            world.getServer().runCommand("village build oldworld:e_house_1 0 " + (y + 1) + " 5");
             context.waitTicks(5);
 
             // Confere pelo SERVIDOR (que é quem manda no mundo): cada bloco da planta está no lugar?
             world.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
-                ConstructionPlans.Plan plan = ConstructionPlans.get(server, "oldworld:e_house_modular_tst").orElseThrow();
+                ConstructionPlans.Plan plan = ConstructionPlans.get(server, "oldworld:e_house_1").orElseThrow();
                 int wrong = GameTests.wrongBlocks(level, plan, new BlockPos(0, y, 5));
                 System.out.println("[oldworld-test] house blocks: " + plan.target().size() + ", wrong: " + wrong);
                 if (wrong != 0) {
@@ -45,7 +45,7 @@ public class BlueprintClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a 3 " + (y + 4) + " -4 0 25");
             world.getConnection().waitForChunksRender();
             context.waitTicks(10);
-            context.takeScreenshot("e_house_modular_tst");
+            context.takeScreenshot("e_house_1");
         }
     }
 }

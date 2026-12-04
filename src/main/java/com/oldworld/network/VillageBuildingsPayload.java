@@ -24,8 +24,29 @@ public record VillageBuildingsPayload(int villageId, List<Shape> shapes) impleme
     //                  algum bloco (não ar) ali? A silhueta do destaque é feita com esses blocos.
     //   states      -> o BLOCO de cada bit ligado, na mesma ordem dos bits (H6.3/H6.4: para desenhar o
     //                  fantasma com a textura de verdade). Vazio quando não precisa (prédios prontos).
+    //   buildingId  -> o número de identidade do prédio (Building.id); 0 = não é da vila (fantasma de posicionar)
+    //   site        -> true = obra; false = prédio pronto. Na MELHORIA, a obra e o prédio antigo têm o mesmo
+    //                  número: o par (buildingId, site) diz qual dos dois é.
+    //   road        -> true = um TRECHO DE RUA (não é prédio): blueprintId = o tipo de rua, a caixa = o retângulo
+    //                  do trecho, da altura do chão mais baixo ao mais alto, e os bits = o bloco do chão de cada coluna.
     public record Shape(String blueprintId, int x, int y, int z, int sizeX, int sizeY, int sizeZ, byte[] solid,
-                        List<BlockState> states) {
+                        List<BlockState> states, int buildingId, boolean site, boolean road) {
+
+        // Construção (não é rua).
+        public Shape(String blueprintId, int x, int y, int z, int sizeX, int sizeY, int sizeZ, byte[] solid,
+                     List<BlockState> states, int buildingId, boolean site) {
+            this(blueprintId, x, y, z, sizeX, sizeY, sizeZ, solid, states, buildingId, site, false);
+        }
+
+        // É a MESMA construção da vila que "other"? Pelo número (a planta pode mudar: pincel, melhoria).
+        // Trecho de rua: o mesmo retângulo no chão (rua não tem número; se a rede mudou, é outro trecho).
+        public boolean sameBuilding(Shape other) {
+            if (road || other.road()) {
+                return road && other.road() && x == other.x() && z == other.z()
+                        && sizeX == other.sizeX() && sizeZ == other.sizeZ();
+            }
+            return buildingId != 0 && buildingId == other.buildingId() && site == other.site();
+        }
 
         // Tem os blocos para desenhar o fantasma?
         public boolean hasStates() {
@@ -36,7 +57,7 @@ public record VillageBuildingsPayload(int villageId, List<Shape> shapes) impleme
             @Override
             public Shape decode(RegistryFriendlyByteBuf buf) {
                 Shape shape = new Shape(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                        buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(), List.of());
+                        buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(), List.of(), 0, false);
                 // Os blocos vão como o número do estado no jogo (Block.getId), igual o próprio Minecraft faz.
                 int count = buf.readVarInt();
                 List<BlockState> states = new ArrayList<>(count);
@@ -44,7 +65,7 @@ public record VillageBuildingsPayload(int villageId, List<Shape> shapes) impleme
                     states.add(Block.stateById(buf.readVarInt()));
                 }
                 return new Shape(shape.blueprintId(), shape.x(), shape.y(), shape.z(), shape.sizeX(), shape.sizeY(),
-                        shape.sizeZ(), shape.solid(), states);
+                        shape.sizeZ(), shape.solid(), states, buf.readVarInt(), buf.readBoolean(), buf.readBoolean());
             }
 
             @Override
@@ -61,6 +82,9 @@ public record VillageBuildingsPayload(int villageId, List<Shape> shapes) impleme
                 for (BlockState state : shape.states()) {
                     buf.writeVarInt(Block.getId(state));
                 }
+                buf.writeVarInt(shape.buildingId());
+                buf.writeBoolean(shape.site());
+                buf.writeBoolean(shape.road());
             }
         };
 

@@ -58,6 +58,9 @@ public class Village {
     // H5.2: o estado de cada LOCAL DE TRABALHO pronto (prioridade e progresso da produção),
     // pela chave da tarefa do prédio (Building.workKey). Salvo.
     private final Map<String, WorkplaceState> workplaces;
+    // O próximo NÚMERO DE IDENTIDADE de prédio (Building.id). Só cresce: um número nunca é reaproveitado,
+    // nem depois que o prédio sai da vila. Salvo.
+    private int nextBuildingId = 1;
 
     public Village(int id, String name, String dimension, int x, int y, int z, int radius,
                    List<VillageChest> chests, List<ConstructionSite> sites,
@@ -83,13 +86,85 @@ public class Village {
     }
 
     public void addSite(ConstructionSite site) {
+        giveId(site);
         sites.add(site);
+    }
+
+    // ---- Números de identidade dos prédios ----
+
+    public int nextBuildingId() {
+        return nextBuildingId;
+    }
+
+    public void setNextBuildingId(int next) {
+        this.nextBuildingId = Math.max(1, next);
+    }
+
+    private void giveId(ConstructionSite site) {
+        if (site.buildingId() == 0) {
+            site.setBuildingId(nextBuildingId++);
+        }
+    }
+
+    // O prédio pronto com este número (ou null).
+    @Nullable
+    public Building findBuilding(int buildingId) {
+        for (Building building : buildings) {
+            if (building.id() == buildingId) {
+                return building;
+            }
+        }
+        return null;
+    }
+
+    // A obra do prédio com este número (ou null). Na melhoria, a obra e o prédio antigo têm o MESMO número.
+    @Nullable
+    public ConstructionSite findSiteOf(int buildingId) {
+        for (ConstructionSite site : sites) {
+            if (site.buildingId() == buildingId) {
+                return site;
+            }
+        }
+        return null;
+    }
+
+    // Depois de CARREGAR o save: prédios e obras de saves antigos (sem número) ganham um, o contador fica
+    // acima de todos, e o estado dos locais de trabalho passa da chave antiga ("work:<planta>@x,y,z") para a
+    // nova ("work:#12"). A obra de melhoria antiga recebe o número do prédio que ela melhora.
+    public void ensureBuildingIds() {
+        int max = 0;
+        for (Building building : buildings) {
+            max = Math.max(max, building.id());
+        }
+        for (ConstructionSite site : sites) {
+            max = Math.max(max, site.buildingId());
+        }
+        nextBuildingId = Math.max(nextBuildingId, max + 1);
+        for (int i = 0; i < buildings.size(); i++) {
+            Building building = buildings.get(i);
+            if (building.id() == 0) {
+                building = building.withId(nextBuildingId++);
+                buildings.set(i, building);
+            }
+            WorkplaceState legacy = workplaces.remove(building.legacyWorkKey());
+            if (legacy != null) {
+                workplaces.putIfAbsent(building.workKey(), legacy);
+            }
+        }
+        for (ConstructionSite site : sites) {
+            if (site.buildingId() == 0 && site.upgradeOf() != null) {
+                buildings.stream().filter(b -> b.origin().equals(site.upgradeOf())).findFirst()
+                        .ifPresent(old -> site.setBuildingId(old.id()));
+            }
+            giveId(site);
+        }
     }
 
     // H6.4: obra pedida pelo jogador PASSA NA FRENTE das que a vila escolheu sozinha: entra logo depois
     // das outras obras do jogador (que continuam na ordem em que foram pedidas). A ordem da fila decide
     // quem reserva o material primeiro e quem o distribuidor atende antes (com a mesma prioridade).
     public void addSiteAhead(ConstructionSite site) {
+        giveId(site);
         int index = 0;
         while (index < sites.size() && sites.get(index).isPlayerRequested()) {
             index++;
@@ -110,6 +185,8 @@ public class Village {
     }
 
     // RUAS retas da vila (os prédios se alinham com elas). Salvas como "roads".
+    // Guardadas sempre em TRECHOS (RoadNetwork.normalize): cada trecho vai de um encontro com outra rua até o
+    // próximo, e é a peça que o jogador seleciona e apaga.
     private final List<Road> roads = new ArrayList<>();
 
     public List<Road> roads() {
@@ -118,11 +195,29 @@ public class Village {
 
     public void addRoad(Road road) {
         roads.add(road);
+        renormalizeRoads();
     }
 
+    // Apaga um trecho (igual a um dos guardados). Devolve false se ele não existe.
+    public boolean removeRoad(Road road) {
+        if (!roads.remove(road)) {
+            return false;
+        }
+        renormalizeRoads();
+        return true;
+    }
+
+    // Saves antigos (ruas inteiras, uma por arraste) viram trechos aqui, ao carregar.
     public void setRoads(List<Road> loaded) {
         roads.clear();
         roads.addAll(loaded);
+        renormalizeRoads();
+    }
+
+    private void renormalizeRoads() {
+        List<Road> pieces = RoadNetwork.normalize(roads);
+        roads.clear();
+        roads.addAll(pieces);
     }
 
     // MATERIAL DE CONSTRUÇÃO: um número abstrato da vila (não são itens nos baús). Toda obra gasta
@@ -135,6 +230,31 @@ public class Village {
 
     public void setMaterial(int material) {
         this.material = Math.max(0, material);
+    }
+
+    // O ESTOQUE EM MEMÓRIA da vila: os itens que ela tem sem baú nenhum no mundo (pedido do usuário: o baú do
+    // marco saiu, "o baú não precisa existir fisicamente"). A produção (trigo, pão...) guarda aqui e a vila come
+    // daqui. Itens pelo id em texto ("minecraft:bread"), como nos baús. Os baús marcados pelo jogador continuam
+    // contando como um extra (veja VillageChests).
+    private final Map<String, Integer> storage = new LinkedHashMap<>();
+
+    public Map<String, Integer> storage() {
+        return Collections.unmodifiableMap(storage);
+    }
+
+    public void setStorage(Map<String, Integer> items) {
+        storage.clear();
+        items.forEach(this::changeStorage);
+    }
+
+    // Soma (ou tira, com "amount" negativo) unidades de um item do estoque. Nunca fica negativo; zerou, some.
+    public void changeStorage(String item, int amount) {
+        int next = storage.getOrDefault(item, 0) + amount;
+        if (next > 0) {
+            storage.put(item, next);
+        } else {
+            storage.remove(item);
+        }
     }
 
     public boolean autoBuild() {
@@ -198,17 +318,31 @@ public class Village {
     }
 
     // "replaces" = o canto do prédio que esta melhoria substitui (null = acha pela planta, sem giro).
+    // Prédio sem número (id 0) ganha um aqui.
     public void addBuilding(Building building, @Nullable BlockCoord replaces) {
+        Building added = building.id() == 0 ? building.withId(nextBuildingId++) : building;
         buildings.removeIf(old -> {
-            boolean replaced = old.equals(building) || (replaces != null
+            boolean replaced = old.equals(added) || (replaces != null
                     ? old.origin().equals(replaces)
-                    : old.isUpgradedBy(building.blueprintId(), building.origin()));
-            if (replaced && !old.equals(building)) {
-                workplaces.remove(old.workKey()); // o local antigo virou outro prédio
+                    : old.isUpgradedBy(added.blueprintId(), added.origin()));
+            if (replaced && old.id() != added.id()) {
+                workplaces.remove(old.workKey()); // o local antigo virou OUTRO prédio (número diferente)
             }
             return replaced;
         });
-        buildings.add(building);
+        buildings.add(added);
+    }
+
+    // O PINCEL: a MESMA casa passa a seguir outra planta. Troca no mesmo lugar da lista (não tira e põe no fim)
+    // e com o MESMO número de identidade: quem aponta para a casa (pelo número) continua achando ela.
+    // Devolve false se a casa não está na vila.
+    public boolean restyleBuilding(Building building, String newBlueprintId) {
+        int index = buildings.indexOf(building);
+        if (index < 0) {
+            return false;
+        }
+        buildings.set(index, building.withBlueprint(newBlueprintId));
+        return true;
     }
 
     // ---- Locais de trabalho (H5.2) ----
@@ -288,10 +422,10 @@ public class Village {
         chests.removeIf(chest -> chest.pos().equals(pos));
     }
 
-    // Tudo o que existe em todos os baús da vila, somado: {"minecraft:oak_log": 40, ...}.
+    // Tudo o que a vila tem (estoque em memória e todos os baús), somado: {"minecraft:oak_log": 40, ...}.
     // Ordenado do item com mais unidades para o com menos.
     public Map<String, Integer> totalItems() {
-        Map<String, Integer> total = new HashMap<>();
+        Map<String, Integer> total = new HashMap<>(storage); // o estoque em memória + os baús
         for (VillageChest chest : chests) {
             chest.items().forEach((item, count) -> total.merge(item, count, Integer::sum));
         }

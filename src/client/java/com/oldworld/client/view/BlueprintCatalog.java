@@ -8,11 +8,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import java.util.List;
 
 // Lado do CLIENTE da lista de plantas (H6.1): guarda as plantas de nível 1 que o servidor mandou,
-// para os botões Casas / Trabalho / Centro da visão da vila (H6.2) mostrarem.
+// para os botões da barra de construção da visão da vila (H6.2) mostrarem.
 //
 // Fluxo: request(vila) manda RequestBlueprintCatalogPayload -> o servidor responde BlueprintCatalogPayload
-// -> o OldWorldClient chama receive(). As plantas só mudam com /reload, mas o que a vila PODE ter muda
-// (H6.2: uma praça nova bloqueia outra), por isso o BuildMenu pede de novo enquanto o painel está aberto.
+// -> o OldWorldClient chama receive(). As plantas só mudam com /reload; o BuildMenu pede de novo enquanto
+// o painel está aberto.
 public final class BlueprintCatalog {
     private BlueprintCatalog() {
     }
@@ -49,12 +49,12 @@ public final class BlueprintCatalog {
         return received && villageId == village;
     }
 
-    // Todas as plantas, na ordem do servidor (casa, trabalho, centro).
+    // Todas as plantas, na ordem do servidor (casa, trabalho, estrutura...).
     public static List<BlueprintCatalogPayload.Entry> all() {
         return entries;
     }
 
-    // As plantas de uma categoria ("house", "work" ou "center"): o conteúdo de um botão.
+    // As plantas de uma categoria ("house", "work", "strut"...): o conteúdo de um botão.
     public static List<BlueprintCatalogPayload.Entry> of(String category) {
         return entries.stream().filter(entry -> entry.category().equals(category)).toList();
     }

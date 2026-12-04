@@ -2,7 +2,6 @@ package com.oldworld.world;
 
 import net.minecraft.network.chat.Component;
 
-import net.minecraft.world.level.block.Block;
 
 import com.oldworld.core.construction.Building;
 import com.oldworld.core.construction.Blueprint;
@@ -14,6 +13,7 @@ import com.oldworld.core.village.Village;
 import com.oldworld.core.work.TaskType;
 import com.oldworld.core.work.WorkScheduler;
 import com.oldworld.core.work.WorkTask;
+import com.oldworld.network.BuildingReachPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -112,6 +112,32 @@ public final class VillageWork {
         village.setAssignments(WorkScheduler.slotTargets(tasks(village, level.getGameTime()), village.workforce()));
     }
 
+    // As construções que estão com MENOS workforce do que precisam agora (o selo vermelho de "parado"):
+    //  - obra já começada e não travada, mas sem ninguém construindo;
+    //  - local de trabalho com vaga vazia (ex.: campo com 1 de 2).
+    // Lê a divisão que o schedule fez neste segundo (Village.workforceOf). Na hora da reunião e à noite
+    // ninguém trabalha DE PROPÓSITO: aí não marca nada, senão a vila inteira ficaria vermelha.
+    public static List<BuildingReachPayload.Target> understaffed(MinecraftServer server, Village village) {
+        ServerLevel level = levelOf(server, village);
+        if (level == null || !isWorkTime(level)) {
+            return List.of();
+        }
+        List<BuildingReachPayload.Target> result = new ArrayList<>();
+        long gameTime = level.getGameTime();
+        for (ConstructionSite site : village.sites()) {
+            if (site.started() && !site.isBlocked(gameTime) && village.workforceOf(site.taskKey()) < 1) {
+                result.add(new BuildingReachPayload.Target(site.buildingId(), true));
+            }
+        }
+        for (Building building : village.buildings()) {
+            Workplace workplace = Workplaces.of(building).orElse(null);
+            if (workplace != null && village.workforceOf(building.workKey()) < workplace.workers()) {
+                result.add(new BuildingReachPayload.Target(building.id(), false));
+            }
+        }
+        return result;
+    }
+
     // É hora de trabalhar? (do amanhecer até a reunião no centro)
     public static boolean isWorkTime(ServerLevel level) {
         return !DailySchedule.isGatheringTime(level.getOverworldClockTime());
@@ -163,19 +189,7 @@ public final class VillageWork {
         if (plan == null || !level.isLoaded(origin)) {
             return;
         }
-        // Limite de segurança: cada passo é feito no máximo uma vez (mais as metades das portas/camas).
-        int guard = plan.totalSteps() * 2 + 16;
-        ConstructionPlans.Action action = ConstructionPlans.nextAction(level, villages, site, plan);
-        while (action != null && guard-- > 0) {
-            if (action.clearing()) {
-                level.setBlock(action.pos(), action.state(), Block.UPDATE_CLIENTS); // sem soltar itens
-            } else {
-                ConstructionPlans.placementGroup(level, site, plan, action)
-                        .forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
-            }
-            action = ConstructionPlans.nextAction(level, villages, site, plan);
-        }
-        if (action != null) {
+        if (!doAllSteps(level, villages, site, plan)) {
             return; // algo impediu (não deveria acontecer): fica para o construtor
         }
         villages.finishConstruction(village, site);
@@ -184,6 +198,58 @@ public final class VillageWork {
                 .orElse(Component.literal(site.blueprintId()));
         Component message = Component.translatable("message.oldworld.construction_instant", name, village.name());
         level.players().forEach(player -> player.sendSystemMessage(message));
+    }
+
+    // Igual ao buildNow, mas SEM mensagem no chat (a vila inicial, StarterVillage). Devolve false se não deu.
+    public static boolean buildQuietly(ServerLevel level, VillageSavedData villages, Village village,
+                                       ConstructionSite site) {
+        BlockPos origin = new BlockPos(site.origin().x(), site.origin().y(), site.origin().z());
+        ConstructionPlans.Plan plan = ConstructionPlans.get(level.getServer(), site.blueprintId(), site.rotation()).orElse(null);
+        if (plan == null || !level.isLoaded(origin) || !doAllSteps(level, villages, site, plan)) {
+            return false;
+        }
+        villages.finishConstruction(village, site);
+        return true;
+    }
+
+    // Faz todos os passos da obra agora. Devolve false se algum não deu (não deveria acontecer).
+    private static boolean doAllSteps(ServerLevel level, VillageSavedData villages, ConstructionSite site,
+                                      ConstructionPlans.Plan plan) {
+        // Limite de segurança: cada passo é feito no máximo uma vez (mais as metades das portas/camas).
+        int guard = plan.totalSteps() * 2 + 16;
+        ConstructionPlans.Action action = ConstructionPlans.nextAction(level, villages, site, plan);
+        while (action != null && guard-- > 0) {
+            if (action.clearing()) {
+                QuietBlocks.set(level, action.pos(), action.state()); // sem soltar itens (nem a outra metade da cama)
+            } else {
+                ConstructionPlans.place(level, site, plan, ConstructionPlans.placementGroup(level, site, plan, action));
+            }
+            action = ConstructionPlans.nextAction(level, villages, site, plan);
+        }
+        return action == null;
+    }
+
+    // O PINCEL: troca o modelo de uma casa PRONTA pelo "next" (outra variação do mesmo grupo), na hora e de graça.
+    // Os blocos: os mesmos passos de uma obra instantânea no mesmo lugar e com o mesmo giro (a limpeza tira os
+    // blocos do modelo antigo que o novo não tem; os iguais nem são mexidos). A obra é só temporária: não entra
+    // na fila e é descartada no fim. Depois, a casa continua a mesma na vila e só muda a planta que ela segue.
+    // Só com a casa carregada (não força carregar o mundo). Devolve false se não deu.
+    public static boolean restyle(ServerLevel level, VillageSavedData villages, Village village, Building building,
+                                  Blueprint next) {
+        BlockPos origin = new BlockPos(building.origin().x(), building.origin().y(), building.origin().z());
+        ConstructionPlans.Plan plan = ConstructionPlans.get(level.getServer(), next.id(), building.rotation()).orElse(null);
+        if (plan == null || !level.isLoaded(origin)) {
+            return false;
+        }
+        // Uma obra "de mentira" (não entra na fila da vila), só para reaproveitar os passos da obra.
+        ConstructionSite site = new ConstructionSite(next.id(), building.origin(), 0, WorkTask.DEFAULT_PRIORITY, true,
+                "", building.rotation(), null);
+        site.setLinkedTo(building.linkedTo());
+        if (!doAllSteps(level, villages, site, plan)) {
+            return false;
+        }
+        villages.restyleBuilding(village, building, next.id()); // a MESMA casa, no mesmo lugar da lista
+        return true;
     }
 
     // Quanto material a obra gasta (planta sumida: nada).

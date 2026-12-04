@@ -9,6 +9,7 @@ import com.oldworld.core.village.Village;
 import com.oldworld.core.work.WorkplaceState;
 import com.oldworld.network.OpenVillageViewPayload;
 import com.oldworld.world.VillageNeeds;
+import com.oldworld.world.VillageChests;
 import com.oldworld.world.VillageSavedData;
 import com.oldworld.world.Workplaces;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -158,16 +159,10 @@ public class WorkplaceClientGameTest implements FabricClientGameTest {
         return village.buildings().stream().filter(b -> b.blueprintId().equals(blueprintId)).findFirst().orElseThrow();
     }
 
+    // Quanto a vila tem do item: o estoque em memória (onde a produção guarda) mais o baú do teste.
     private static int count(MinecraftServer server, BlockPos chestPos, Item item) {
-        Container chest = (Container) server.overworld().getBlockEntity(chestPos);
-        int total = 0;
-        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-            ItemStack stack = chest.getItem(slot);
-            if (stack.is(item)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
+        Village village = VillageSavedData.get(server).all().getFirst();
+        return VillageChests.count(server.overworld(), village, stack -> stack.is(item));
     }
 
     private static void check(boolean condition, String message) {

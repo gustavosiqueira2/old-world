@@ -20,12 +20,16 @@ public final class BlueprintRenames {
             "oldworld:test_house_1", "oldworld:e_house_simple_1",
             "oldworld:test_house_2", "oldworld:e_house_simple_2",
             // A fazenda nova (casa principal + campos 3x3 ligados a ela) toma o lugar do campo antigo.
-            "oldworld:e_fac_wheat", "oldworld:e_fac_wheat_main");
+            "oldworld:e_fac_wheat", "oldworld:e_fac_wheat_main",
+            // A casa modular de teste deu lugar às 6 variações da casa (mesmo lote 9x9).
+            "oldworld:e_house_modular_tst", "oldworld:e_house_1");
 
     // Plantas que não existem mais e não têm substituta (a casa gerada por script na H4.1).
     private static final Set<String> REMOVED = Set.of("oldworld:small_house",
             // As casas simples (não quadradas) saíram: o padrão agora é a casa modular (lote quadrado).
-            "oldworld:e_house_simple_1", "oldworld:e_house_simple_2");
+            "oldworld:e_house_simple_1", "oldworld:e_house_simple_2",
+            // A praça saiu junto com a categoria "centro" (não servia para nada, pedido do usuário).
+            "oldworld:e_center_main_1");
 
     // O id atual de uma planta: o nome novo se ela foi renomeada; senão, o mesmo id.
     public static String current(String blueprintId) {

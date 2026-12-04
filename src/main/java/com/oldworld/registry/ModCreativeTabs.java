@@ -32,6 +32,7 @@ public final class ModCreativeTabs {
                     output.accept(ModItems.SILVER_COIN);
                     output.accept(ModItems.GOLD_COIN);
                     output.accept(ModItems.CHEST_MARKER);
+                    output.accept(ModItems.NPC_SPAWN_EGG);
                 })
                 .build());
     }

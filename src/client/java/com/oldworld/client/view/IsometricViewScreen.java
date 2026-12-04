@@ -93,6 +93,24 @@ public class IsometricViewScreen extends Screen {
     private Entity previousCamera;
     private boolean hudWasHidden;
 
+    // Dica dos comandos: fica inteira por HINT_VISIBLE_MS e depois some aos poucos em HINT_FADE_MS.
+    // (Pedido do usuário: começa a sumir aos 2,5 s e some de vez aos 2,8 s.)
+    private static final long HINT_VISIBLE_MS = 2500;
+    private static final long HINT_FADE_MS = 300;
+    // Qual dica está na tela e quando ela apareceu (relógio do sistema, em milissegundos).
+    @Nullable
+    private String shownHintKey;
+    private long hintShownAt;
+
+    // Opacidade da dica agora: 255 = inteira, 0 = sumiu.
+    private int hintAlpha() {
+        long elapsed = System.currentTimeMillis() - hintShownAt;
+        if (elapsed <= HINT_VISIBLE_MS) return 255;
+        // Fração do sumiço que já passou (0.0 a 1.0), e o alfa cai em linha reta junto.
+        double fade = (double) (elapsed - HINT_VISIBLE_MS) / HINT_FADE_MS;
+        return (int) Math.round(255 * Math.max(0.0, 1.0 - fade));
+    }
+
     public IsometricViewScreen(OpenVillageViewPayload village) {
         super(Component.literal(village.name()));
         this.village = village;
@@ -430,15 +448,28 @@ public class IsometricViewScreen extends Screen {
         }
         // Silhueta da construção selecionada / embaixo do mouse, antes de tudo (fica por baixo dos painéis).
         BuildingHighlight.extractOutline(graphics, fov);
+        ReachMarkers.extract(graphics, fov); // o "+" do alcance do mercado e o "||" vermelho de quem está sem workforce
         super.extractRenderState(graphics, mouseX, mouseY, partialTick); // desenha os botões
         // (O nome da vila fica no painel da vila, no canto superior esquerdo.)
         // As dicas ficam numa linha logo ACIMA da barra de construção, centralizadas.
         // Posicionando uma planta, a dica troca para "esquerdo confirma, direito/ESC cancela".
         int hintY = BuildMenu.contentTop(height) - 12; // acima da barra (e do painel da cadeia, se aberto)
-        graphics.centeredText(font, Component.translatable(PlacementMode.active()
-                        ? "screen.oldworld.placement.hint"
-                        : RoadMode.active() ? "screen.oldworld.road.hint" : "screen.oldworld.village_view.hint"),
-                width / 2, hintY, 0xFFCCCCCC);
+        String hintKey = PlacementMode.active()
+                ? "screen.oldworld.placement.hint"
+                : RoadMode.active() ? "screen.oldworld.road.hint" : "screen.oldworld.village_view.hint";
+        // A dica some sozinha (veja hintAlpha). Se ela TROCAR (ex.: entrou no modo de posicionar),
+        // o relógio volta ao zero, para a dica nova aparecer inteira de novo.
+        if (!hintKey.equals(shownHintKey)) {
+            shownHintKey = hintKey;
+            hintShownAt = System.currentTimeMillis();
+        }
+        int alpha = hintAlpha();
+        // Com alfa muito baixo o texto não é desenhado (alfa perto de 0 pode virar "opaco" no jogo).
+        if (alpha > 4) {
+            // Cor no formato 0xAARRGGBB: o alfa vai nos 8 bits do topo, o cinza claro (CCCCCC) fica igual.
+            graphics.centeredText(font, Component.translatable(hintKey),
+                    width / 2, hintY, (alpha << 24) | 0xCCCCCC);
+        }
 
         // Ícones por cima dos botões (um item desenhado ocupa 16x16; o botão tem 20x20)
         // e a borda branca quando o painel daquele botão está aberto.

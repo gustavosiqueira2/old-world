@@ -3,6 +3,7 @@ package com.oldworld.client.datagen;
 import com.oldworld.registry.ModBlocks;
 import com.oldworld.registry.ModCreativeTabs;
 import com.oldworld.registry.ModItems;
+import com.oldworld.registry.ModEntities;
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricLanguageProvider;
 import net.minecraft.core.HolderLookup;
@@ -34,7 +35,6 @@ public final class ModLanguageProvider {
             // %s é trocado pelo valor que o código passa (o nome da vila, as coordenadas).
             translations.add("message.oldworld.village_founded", "The village of %s has been founded!");
             translations.add("message.oldworld.village_info", "Village of %s, at %s");
-            translations.add("message.oldworld.village_abandoned", "The village of %s has been abandoned");
             translations.add("message.oldworld.village_unknown", "This marker has no village registered. Break it and place it again to found one.");
             translations.add("command.oldworld.village.list.empty", "There are no villages in this world.");
             translations.add("command.oldworld.village.list.header", "Villages (%s):");
@@ -76,6 +76,7 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.village_view.phase_building", "building");
             translations.add("screen.oldworld.village_view.phase_working", "working");
             translations.add("screen.oldworld.village_view.phase_full", "chests full");
+            translations.add("screen.oldworld.village_view.phase_stock_full", "stock full");
             translations.add("screen.oldworld.village_view.phase_no_input", "missing ingredients");
             translations.add("task.oldworld.work", "%s (%s)");
             translations.add("profession.oldworld.baker", "Baker");
@@ -89,6 +90,16 @@ public final class ModLanguageProvider {
             translations.add("message.oldworld.not_in_village", "You are not inside any village");
             // Estoque da vila (H3.3)
             translations.add(ModItems.CHEST_MARKER, "Chest Marker (test)");
+            // NPC e conversa
+            translations.add(ModEntities.NPC, "NPC");
+            translations.add(ModItems.NPC_SPAWN_EGG, "NPC Spawn Egg");
+            translations.add("screen.oldworld.dialogue", "Conversation");
+            translations.add("screen.oldworld.dialogue.page", "%s/%s");
+            translations.add("screen.oldworld.dialogue.next", "Enter or click: continue");
+            translations.add("screen.oldworld.dialogue.end", "Click, ESC or X: leave");
+            translations.add("dialogue.oldworld.test.1", "Hello, traveler! It is not every day we see a new face around here.");
+            translations.add("dialogue.oldworld.test.2", "The village is still small, but the workers say there will be a new bakery soon.");
+            translations.add("dialogue.oldworld.test.3", "Come back later. I will have more to tell you.");
             translations.add("message.oldworld.chest_marked", "This chest now belongs to %s. Its contents count as the village stock.");
             translations.add("message.oldworld.chest_unmarked", "This chest no longer belongs to %s.");
             translations.add("message.oldworld.chest_outside_village", "This chest is not inside any village.");
@@ -111,16 +122,20 @@ public final class ModLanguageProvider {
             translations.add("command.oldworld.instantbuild.off", "Instant building OFF: builders build again.");
             translations.add("message.oldworld.construction_instant", "The %s of %s is finished (instant building).");
             // Plantas (H4.1)
-            translations.add("blueprint.oldworld.e_house_modular_tst", "Modular House (test)");
+            // A casa é um GRUPO de 6 variações (uma sorteada a cada construção): todas se chamam "House".
+            translations.add("blueprint.oldworld.e_house", "House");
+            for (int i = 1; i <= 6; i++) {
+                translations.add("blueprint.oldworld.e_house_" + i, "House");
+            }
             translations.add("blueprint.oldworld.e_fac_bread", "Bakery");
             translations.add("blueprint.oldworld.e_strut_market", "Market");
+            translations.add("blueprint.oldworld.e_strut_bar", "Bar");
             translations.add("blueprint.oldworld.e_fac_material", "Material Mine");
             translations.add("blueprint.oldworld.e_fac_wheat_main", "Wheat Farm");
             translations.add("blueprint.oldworld.e_fac_wheat_field", "Wheat Field");
             translations.add("screen.oldworld.placement.problem.no_link", "The farm is gone");
             translations.add("screen.oldworld.placement.problem.fields_full", "The farm already has all its fields");
             translations.add("screen.oldworld.placement.problem.not_connected", "Must touch the farm or one of its fields");
-            translations.add("blueprint.oldworld.e_center_main_1", "Plaza");
             translations.add("command.oldworld.blueprints.empty", "No blueprints loaded.");
             translations.add("command.oldworld.blueprints.header", "Blueprints (%s):");
             translations.add("command.oldworld.blueprints.entry", "  %s (%s) - level %s - cost: %s - %s");
@@ -128,7 +143,7 @@ public final class ModLanguageProvider {
             translations.add("command.oldworld.blueprints.no_front", "no front");
             translations.add("command.oldworld.blueprints.free", "free");
             translations.add("command.oldworld.blueprints.bad_name",
-                    "  ! %s: the name should be (culture)_(function)_(name), with function house, fac or center");
+                    "  ! %s: the name should be (culture)_(function)_(name), with function house, fac, strut or storage");
             translations.add("command.oldworld.blueprints.mismatch",
                     "  ! %s: the name says %s, but the category is %s");
             translations.add("command.oldworld.build.unknown_blueprint", "Unknown blueprint: %s. Use /village blueprints.");
@@ -148,12 +163,10 @@ public final class ModLanguageProvider {
             translations.add("reason.oldworld.work", "New workplace");
             translations.add("reason.oldworld.upgrade", "Upgrade");
             translations.add("reason.oldworld.decoration", "Decoration");
-            translations.add("reason.oldworld.center", "Village center");
             translations.add("reason.oldworld.growth", "Room to grow");
             // Painel de informações da construção clicada (visão isométrica).
             translations.add("building_category.oldworld.house", "House");
             translations.add("building_category.oldworld.work", "Workplace");
-            translations.add("building_category.oldworld.center", "Village center");
             translations.add("building_category.oldworld.strut", "Structure");
             translations.add("screen.oldworld.preview.workers", "Workers: %s · %s");
             translations.add("screen.oldworld.preview.cost", "Cost: %s");
@@ -161,6 +174,8 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.preview.road.info", "A straight dirt path that connects the buildings. New buildings line up with it. Hold and drag to make a road; double-click a building to surround it.");
             translations.add("building_category.oldworld.storage", "Storage");
             translations.add("blueprint.oldworld.e_storage_main", "Warehouse");
+            translations.add("building_category.oldworld.center", "Village center");
+            translations.add("blueprint.oldworld.e_center_main", "Village Center");
             translations.add("key.oldworld.open_settings", "Open mod settings");
             translations.add("screen.oldworld.settings.title", "Old World settings");
             translations.add("screen.oldworld.settings.loading", "Loading...");
@@ -170,20 +185,18 @@ public final class ModLanguageProvider {
             translations.add("settings.oldworld.instant_build", "Instant construction");
             translations.add("settings.oldworld.instant_build.info", "Every construction is finished as soon as it starts (once paid), with no builder. For all villages in this world.\nCommand: /village instantbuild true|false");
             translations.add("settings.oldworld.auto_build", "Village builds on its own");
-            translations.add("settings.oldworld.auto_build.info", "The village you are in chooses what to build by itself (houses, workplaces, plaza). Off: only what you order.\nCommand: /village autobuild true|false");
+            translations.add("settings.oldworld.auto_build.info", "The village you are in chooses what to build by itself (houses, workplaces). Off: only what you order.\nCommand: /village autobuild true|false");
             translations.add("settings.oldworld.auto_build.unavailable", "Stand inside a village to change this");
             translations.add("settings.oldworld.clouds_in_city_view", "Clouds on city view");
             translations.add("settings.oldworld.clouds_in_city_view.info", "Shows the clouds in the village view from above (V). Off: the clouds disappear there so they don't cover the village. Only for you, saved in config/oldworld-client.properties.");
             translations.add("screen.oldworld.build_menu.house", "Houses");
             translations.add("screen.oldworld.build_menu.work", "Work");
-            translations.add("screen.oldworld.build_menu.center", "Village center");
             translations.add("screen.oldworld.build_menu.strut", "Structures");
             translations.add("screen.oldworld.build_menu.group.build", "Build: roads, houses and warehouse");
-            translations.add("screen.oldworld.build_menu.group.work", "Work, production chains, village center and structures");
+            translations.add("screen.oldworld.build_menu.group.work", "Work, production chains and structures");
             translations.add("screen.oldworld.build_menu.empty", "No blueprints.");
             translations.add("screen.oldworld.build_menu.chain.bread", "Bread chain: wheat -> bread");
             translations.add("screen.oldworld.build_menu.more", "+%s");
-            translations.add("screen.oldworld.build_menu.blocked.center_exists", "The village already has a center: %s");
             translations.add("screen.oldworld.placement.ok", "Click to build here");
             translations.add("screen.oldworld.placement.waiting", "...");
             translations.add("screen.oldworld.placement.hint", "Left click: confirm (hold and drag: several)  |  Right click or ESC: cancel");
@@ -193,7 +206,6 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.placement.problem.uneven", "Ground too uneven");
             translations.add("screen.oldworld.placement.problem.too_deep", "Too deep (it would pass the bottom of the world)");
             translations.add("screen.oldworld.placement.problem.unloaded", "Too far away (terrain not loaded)");
-            translations.add("screen.oldworld.placement.problem.center_exists", "The village already has a center");
             translations.add("screen.oldworld.placement.problem.invalid", "This blueprint cannot be placed");
             translations.add("message.oldworld.placement.accepted", "Construction added: %s");
             translations.add("message.oldworld.placement.accepted_many", "%s constructions added: %s");
@@ -209,11 +221,17 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.road.surround", "Double-click to surround buildings");
             translations.add("message.oldworld.road.surrounded", "%s roads built around");
             translations.add("message.oldworld.road.surround_failed", "No room for a road around it");
+            translations.add("screen.oldworld.road.size", "Road stretch: %s x %s blocks");
+            translations.add("screen.oldworld.road.delete", "Delete road");
+            translations.add("message.oldworld.road.deleted", "Road deleted: %s blocks");
             translations.add("screen.oldworld.placement.area", "Release to build %s");
             translations.add("screen.oldworld.placement.area_skipped", "Release to build %s (%s do not fit)");
             translations.add("reason.oldworld.player", "Requested by the player");
             translations.add("screen.oldworld.building.cancel", "Cancel construction");
             translations.add("message.oldworld.construction_cancelled", "Construction cancelled: %s");
+            translations.add("message.oldworld.restyled", "%s: style %s of %s");
+            translations.add("message.oldworld.cannot_restyle", "Can't change the style of this building now");
+            translations.add("screen.oldworld.building.restyle", "Change style");
             translations.add("message.oldworld.cannot_cancel", "%s has already started and cannot be cancelled");
             translations.add("building_category.oldworld.decoration", "Decoration");
             translations.add("screen.oldworld.building.kind", "%s · Level %s");
@@ -273,7 +291,6 @@ public final class ModLanguageProvider {
 
             translations.add("message.oldworld.village_founded", "A vila de %s foi fundada!");
             translations.add("message.oldworld.village_info", "Vila de %s, em %s");
-            translations.add("message.oldworld.village_abandoned", "A vila de %s foi abandonada");
             translations.add("message.oldworld.village_unknown", "Este marco não tem uma vila registrada. Quebre e coloque de novo para fundar uma.");
             translations.add("command.oldworld.village.list.empty", "Não há vilas neste mundo.");
             translations.add("command.oldworld.village.list.header", "Vilas (%s):");
@@ -315,6 +332,7 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.village_view.phase_building", "construindo");
             translations.add("screen.oldworld.village_view.phase_working", "trabalhando");
             translations.add("screen.oldworld.village_view.phase_full", "baús cheios");
+            translations.add("screen.oldworld.village_view.phase_stock_full", "estoque cheio");
             translations.add("screen.oldworld.village_view.phase_no_input", "faltando insumos");
             translations.add("task.oldworld.work", "%s (%s)");
             translations.add("profession.oldworld.baker", "Padeiro");
@@ -326,6 +344,16 @@ public final class ModLanguageProvider {
             translations.add("key.oldworld.open_village_view", "Abrir painel da vila");
             translations.add("message.oldworld.not_in_village", "Você não está dentro de nenhuma vila");
             translations.add(ModItems.CHEST_MARKER, "Marcador de Baú (teste)");
+            // NPC e conversa
+            translations.add(ModEntities.NPC, "NPC");
+            translations.add(ModItems.NPC_SPAWN_EGG, "Ovo Gerador de NPC");
+            translations.add("screen.oldworld.dialogue", "Conversa");
+            translations.add("screen.oldworld.dialogue.page", "%s/%s");
+            translations.add("screen.oldworld.dialogue.next", "Enter ou clique: continuar");
+            translations.add("screen.oldworld.dialogue.end", "Clique, ESC ou X: sair");
+            translations.add("dialogue.oldworld.test.1", "Olá, viajante! Não é todo dia que vemos um rosto novo por aqui.");
+            translations.add("dialogue.oldworld.test.2", "A vila ainda é pequena, mas os trabalhadores dizem que logo teremos uma padaria nova.");
+            translations.add("dialogue.oldworld.test.3", "Volte mais tarde. Vou ter mais coisas para contar.");
             translations.add("message.oldworld.chest_marked", "Este baú agora é de %s. O que estiver nele conta como estoque da vila.");
             translations.add("message.oldworld.chest_unmarked", "Este baú não é mais de %s.");
             translations.add("message.oldworld.chest_outside_village", "Este baú não está dentro de nenhuma vila.");
@@ -347,16 +375,19 @@ public final class ModLanguageProvider {
             translations.add("command.oldworld.instantbuild.on", "Construção instantânea LIGADA: toda obra fica pronta assim que começa.");
             translations.add("command.oldworld.instantbuild.off", "Construção instantânea DESLIGADA: os construtores voltam a construir.");
             translations.add("message.oldworld.construction_instant", "A obra %s de %s ficou pronta (construção instantânea).");
-            translations.add("blueprint.oldworld.e_house_modular_tst", "Casa Modular (teste)");
+            translations.add("blueprint.oldworld.e_house", "Casa");
+            for (int i = 1; i <= 6; i++) {
+                translations.add("blueprint.oldworld.e_house_" + i, "Casa");
+            }
             translations.add("blueprint.oldworld.e_fac_bread", "Padaria");
             translations.add("blueprint.oldworld.e_strut_market", "Mercado");
+            translations.add("blueprint.oldworld.e_strut_bar", "Bar");
             translations.add("blueprint.oldworld.e_fac_material", "Mina de Material");
             translations.add("blueprint.oldworld.e_fac_wheat_main", "Fazenda de Trigo");
             translations.add("blueprint.oldworld.e_fac_wheat_field", "Campo de Trigo");
             translations.add("screen.oldworld.placement.problem.no_link", "A fazenda não existe mais");
             translations.add("screen.oldworld.placement.problem.fields_full", "A fazenda já tem todos os campos");
             translations.add("screen.oldworld.placement.problem.not_connected", "Precisa encostar na fazenda ou num campo dela");
-            translations.add("blueprint.oldworld.e_center_main_1", "Praça");
             translations.add("command.oldworld.blueprints.empty", "Nenhuma planta carregada.");
             translations.add("command.oldworld.blueprints.header", "Plantas (%s):");
             translations.add("command.oldworld.blueprints.entry", "  %s (%s) - nível %s - custo: %s - %s");
@@ -364,7 +395,7 @@ public final class ModLanguageProvider {
             translations.add("command.oldworld.blueprints.no_front", "sem frente");
             translations.add("command.oldworld.blueprints.free", "grátis");
             translations.add("command.oldworld.blueprints.bad_name",
-                    "  ! %s: o nome deveria ser (cultura)_(função)_(nome), com a função house, fac ou center");
+                    "  ! %s: o nome deveria ser (cultura)_(função)_(nome), com a função house, fac, strut ou storage");
             translations.add("command.oldworld.blueprints.mismatch",
                     "  ! %s: o nome diz %s, mas a categoria é %s");
             translations.add("command.oldworld.build.unknown_blueprint", "Planta desconhecida: %s. Use /village blueprints.");
@@ -383,12 +414,10 @@ public final class ModLanguageProvider {
             translations.add("reason.oldworld.work", "Novo local de trabalho");
             translations.add("reason.oldworld.upgrade", "Melhoria");
             translations.add("reason.oldworld.decoration", "Enfeite");
-            translations.add("reason.oldworld.center", "Centro da vila");
             translations.add("reason.oldworld.growth", "Comida sobrando para crescer");
             // Painel de informações da construção clicada (visão isométrica).
             translations.add("building_category.oldworld.house", "Casa");
             translations.add("building_category.oldworld.work", "Local de trabalho");
-            translations.add("building_category.oldworld.center", "Centro da vila");
             translations.add("building_category.oldworld.strut", "Estrutura");
             translations.add("screen.oldworld.preview.workers", "Vagas: %s · %s");
             translations.add("screen.oldworld.preview.cost", "Custo: %s");
@@ -396,6 +425,8 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.preview.road.info", "Um caminho de terra reto que liga as construções. As construções novas se alinham com ela. Segure e arraste para fazer uma rua; duplo clique numa construção para cercá-la.");
             translations.add("building_category.oldworld.storage", "Armazém");
             translations.add("blueprint.oldworld.e_storage_main", "Armazém");
+            translations.add("building_category.oldworld.center", "Centro da vila");
+            translations.add("blueprint.oldworld.e_center_main", "Centro da Vila");
             translations.add("key.oldworld.open_settings", "Abrir configurações do mod");
             translations.add("screen.oldworld.settings.title", "Configurações do Mod de Vilas");
             translations.add("screen.oldworld.settings.loading", "Carregando...");
@@ -405,20 +436,18 @@ public final class ModLanguageProvider {
             translations.add("settings.oldworld.instant_build", "Construção instantânea");
             translations.add("settings.oldworld.instant_build.info", "Toda obra fica pronta assim que começa (depois de paga), sem construtor. Vale para todas as vilas deste mundo.\nComando: /village instantbuild true|false");
             translations.add("settings.oldworld.auto_build", "Vila constrói sozinha");
-            translations.add("settings.oldworld.auto_build.info", "A vila onde você está escolhe sozinha o que construir (casas, locais de trabalho, praça). Desligado: só o que você pedir.\nComando: /village autobuild true|false");
+            translations.add("settings.oldworld.auto_build.info", "A vila onde você está escolhe sozinha o que construir (casas, locais de trabalho). Desligado: só o que você pedir.\nComando: /village autobuild true|false");
             translations.add("settings.oldworld.auto_build.unavailable", "Fique dentro de uma vila para mudar");
             translations.add("settings.oldworld.clouds_in_city_view", "Nuvens na visão da vila");
             translations.add("settings.oldworld.clouds_in_city_view.info", "Mostra as nuvens na visão de cima da vila (V). Desligado: as nuvens somem lá para não tapar a vila. Só para você, salvo em config/oldworld-client.properties.");
             translations.add("screen.oldworld.build_menu.house", "Casas");
             translations.add("screen.oldworld.build_menu.work", "Trabalho");
-            translations.add("screen.oldworld.build_menu.center", "Centro da vila");
             translations.add("screen.oldworld.build_menu.strut", "Estruturas");
             translations.add("screen.oldworld.build_menu.group.build", "Construir: ruas, casas e armazém");
-            translations.add("screen.oldworld.build_menu.group.work", "Trabalho, cadeias de produção, centro da vila e estruturas");
+            translations.add("screen.oldworld.build_menu.group.work", "Trabalho, cadeias de produção e estruturas");
             translations.add("screen.oldworld.build_menu.empty", "Nenhuma planta.");
             translations.add("screen.oldworld.build_menu.chain.bread", "Cadeia do pão: trigo -> pão");
             translations.add("screen.oldworld.build_menu.more", "+%s");
-            translations.add("screen.oldworld.build_menu.blocked.center_exists", "A vila já tem um centro: %s");
             translations.add("screen.oldworld.placement.ok", "Clique para construir aqui");
             translations.add("screen.oldworld.placement.waiting", "...");
             translations.add("screen.oldworld.placement.hint", "Clique esquerdo: confirmar (segure e arraste: várias)  |  Clique direito ou ESC: cancelar");
@@ -428,7 +457,6 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.placement.problem.uneven", "Chão desnivelado demais");
             translations.add("screen.oldworld.placement.problem.too_deep", "Fundo demais (passaria do fundo do mundo)");
             translations.add("screen.oldworld.placement.problem.unloaded", "Longe demais (terreno não carregado)");
-            translations.add("screen.oldworld.placement.problem.center_exists", "A vila já tem um centro");
             translations.add("screen.oldworld.placement.problem.invalid", "Esta planta não pode ser colocada");
             translations.add("message.oldworld.placement.accepted", "Obra adicionada: %s");
             translations.add("message.oldworld.placement.accepted_many", "%s obras adicionadas: %s");
@@ -444,11 +472,17 @@ public final class ModLanguageProvider {
             translations.add("screen.oldworld.road.surround", "Duplo clique para cercar construções");
             translations.add("message.oldworld.road.surrounded", "%s ruas feitas em volta");
             translations.add("message.oldworld.road.surround_failed", "Não cabe rua em volta");
+            translations.add("screen.oldworld.road.size", "Trecho de rua: %s x %s blocos");
+            translations.add("screen.oldworld.road.delete", "Apagar rua");
+            translations.add("message.oldworld.road.deleted", "Rua apagada: %s blocos");
             translations.add("screen.oldworld.placement.area", "Solte para construir %s");
             translations.add("screen.oldworld.placement.area_skipped", "Solte para construir %s (%s não cabem)");
             translations.add("reason.oldworld.player", "Pedida pelo jogador");
             translations.add("screen.oldworld.building.cancel", "Cancelar obra");
             translations.add("message.oldworld.construction_cancelled", "Obra cancelada: %s");
+            translations.add("message.oldworld.restyled", "%s: estilo %s de %s");
+            translations.add("message.oldworld.cannot_restyle", "Não dá para mudar o estilo desta construção agora");
+            translations.add("screen.oldworld.building.restyle", "Mudar estilo");
             translations.add("message.oldworld.cannot_cancel", "%s já começou e não pode ser cancelada");
             translations.add("building_category.oldworld.decoration", "Enfeite");
             translations.add("screen.oldworld.building.kind", "%s · Nível %s");

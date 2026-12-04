@@ -36,12 +36,11 @@ import java.util.List;
 //  - O grupo aberto EXPANDE logo depois do botão dele (entre ele e o próximo grupo), com linhas separadoras:
 //    cada botão é UMA PLANTA (clicou = já começa a posicionar, PlacementMode) ou a RUA (RoadMode).
 //      grupo "build" (martelo): ruas, casas e armazém;
-//      grupo "work" (rosto):    trabalho, centro da vila e estruturas (o mercado).
-//  - Mouse em cima de um botão: tooltip com o nome, o custo em material e (se a vila não pode ter) o motivo.
-//  - Planta que a vila não pode ter (ex.: já tem uma praça): botão apagado, não clica.
+//      grupo "work" (rosto):    trabalho e estruturas (o mercado).
+//  - Mouse em cima de um botão: tooltip com o nome e o custo em material.
 //
 // A lista de plantas vem do servidor (BlueprintCatalog) e é pedida de novo a cada segundo enquanto um
-// grupo está aberto, porque o que a vila pode ter muda (ex.: a praça ficou pronta).
+// grupo está aberto (o material da vila muda).
 // Tudo aqui é desenhado e clicado à mão (sem os Button do jogo), porque os botões mudam a cada quadro.
 public final class BuildMenu {
     private BuildMenu() {
@@ -58,7 +57,7 @@ public final class BuildMenu {
 
     // As categorias de planta (ids da BuildingCategory) de cada grupo.
     private static List<String> categoriesOf(String group) {
-        return group.equals(GROUP_BUILD) ? List.of("house", "storage") : List.of("work", "center", "strut");
+        return group.equals(GROUP_BUILD) ? List.of("house", "storage") : List.of("work", "strut");
     }
 
     // Tamanhos, em pixels da GUI.
@@ -204,7 +203,7 @@ public final class BuildMenu {
                 toggleChain(slot.chain().id());
             } else if (slot.key().equals(ROAD)) {
                 RoadMode.toggle(villageId);
-            } else if (slot.entry() != null && !slot.entry().isBlocked()) {
+            } else if (slot.entry() != null) {
                 if (slot.key().equals(PlacementMode.blueprintId())) {
                     PlacementMode.stop();
                 } else {
@@ -283,7 +282,6 @@ public final class BuildMenu {
         int x = barLeft + PADDING;
         int y = barTop + PADDING;
         List<Component> tooltip = null;
-        List<Slot> blocked = new ArrayList<>();
         List<Slot> chainButtons = new ArrayList<>(); // ganham a bolinha de "abre uma cadeia"
         Slot chainSlot = null; // o botão da cadeia aberta (o painel fica em cima dele)
         int have = VillagePanels.villageMaterial(villageId);
@@ -317,9 +315,6 @@ public final class BuildMenu {
                 ItemStack icon = chain != null ? VillagePanels.stackOf(chain.icon())
                         : entry == null ? new ItemStack(Items.DIRT_PATH) : VillagePanels.stackOf(entry.icon());
                 graphics.item(icon.isEmpty() ? new ItemStack(Items.BRICKS) : icon, x + 3, y + 3);
-                if (entry != null && entry.isBlocked()) {
-                    blocked.add(slot);
-                }
                 if (chain != null) {
                     chainButtons.add(slot);
                     if (chain.id().equals(openChain)) {
@@ -339,19 +334,12 @@ public final class BuildMenu {
         }
         // O painel da cadeia aberta, acima da barra.
         if (chainSlot != null) {
-            List<Component> panelTooltip = extractChainPanel(graphics, chainSlot, width, have, blocked, mouseX, mouseY);
+            List<Component> panelTooltip = extractChainPanel(graphics, chainSlot, width, have, mouseX, mouseY);
             if (panelTooltip != null) {
                 tooltip = panelTooltip;
             }
         } else if (BlueprintCatalog.received(villageId)) {
             openChain = null; // o botão da cadeia não está mais na barra: o painel fecha junto
-        }
-        // Plantas bloqueadas ficam "apagadas": um véu escuro POR CIMA do ícone (numa camada acima dele).
-        if (!blocked.isEmpty()) {
-            graphics.nextStratum();
-            for (Slot slot : blocked) {
-                graphics.fill(slot.x() + 1, slot.y() + 1, slot.x() + SLOT - 1, slot.y() + SLOT - 1, 0xB0202020);
-            }
         }
         // Botões que abrem uma CADEIA: uma bolinha branca no meio da borda de cima (pedido do usuário),
         // numa camada acima do ícone.
@@ -371,7 +359,7 @@ public final class BuildMenu {
     // Devolve o tooltip do botão embaixo do mouse (ou null).
     @Nullable
     private static List<Component> extractChainPanel(GuiGraphicsExtractor graphics, Slot chainSlot, int screenWidth,
-                                                     int have, List<Slot> blocked, int mouseX, int mouseY) {
+                                                     int have, int mouseX, int mouseY) {
         ProductionChain chain = chainSlot.chain();
         int steps = chain.steps().size();
         int panelWidth = PADDING * 2 + steps * SLOT + (steps - 1) * ARROW;
@@ -397,9 +385,6 @@ public final class BuildMenu {
             slots.add(slot);
             extractSlot(graphics, slot, step.blueprintId().equals(PlacementMode.blueprintId()), mouseX, mouseY);
             graphics.item(VillagePanels.stackOf(step.icon()), x + 3, y + 3);
-            if (entry == null || entry.isBlocked()) {
-                blocked.add(slot); // planta que a vila não pode ter (ou que não veio do servidor): apagada
-            }
             if (slot.contains(mouseX, mouseY) && entry != null) {
                 tooltip = tooltipOf(entry, have);
             }
@@ -457,24 +442,14 @@ public final class BuildMenu {
         graphics.outline(slot.x(), slot.y(), SLOT, SLOT, selected ? SELECTED_BORDER : SLOT_BORDER);
     }
 
-    // Tooltip de uma planta: o nome, o custo (vermelho se a vila ainda não tem o material) e o motivo do bloqueio.
+    // Tooltip de uma planta: o nome e o custo (vermelho se a vila ainda não tem o material).
     private static List<Component> tooltipOf(BlueprintCatalogPayload.Entry entry, int have) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(nameKey(entry.id())));
         boolean missing = have >= 0 && have < entry.material();
         lines.add(Component.translatable("screen.oldworld.build_menu.cost", entry.material())
                 .withStyle(missing ? ChatFormatting.RED : ChatFormatting.GRAY));
-        if (entry.isBlocked()) {
-            lines.add(blockedText(entry).copy().withStyle(ChatFormatting.RED));
-        }
         return lines;
-    }
-
-    // "A vila já tem um centro: Praça" (a tradução de cada motivo fica em screen.oldworld.build_menu.blocked.*).
-    public static Component blockedText(BlueprintCatalogPayload.Entry entry) {
-        Component blocking = entry.blockingId().isEmpty() ? Component.empty()
-                : Component.translatable(nameKey(entry.blockingId()));
-        return Component.translatable("screen.oldworld.build_menu.blocked." + entry.blocked(), blocking);
     }
 
     // Mesma regra do Blueprint.nameKey (do core): "oldworld:e_fac_bread" -> "blueprint.oldworld.e_fac_bread".
